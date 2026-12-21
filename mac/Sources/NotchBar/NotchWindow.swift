@@ -30,9 +30,10 @@ final class NotchState: ObservableObject {
     @Published var hasNotch = false
     @Published var notch = CGSize(width: 110, height: 24)
     @Published var closedWidth: CGFloat = 110
-    static let openWidth: CGFloat = 660
+    /// Wide enough that the tabs never slide under the camera, whose size depends on the display scaling.
+    var openWidth: CGFloat { hasNotch ? max(660, notch.width + 510) : 660 }
     static let content: CGFloat = 206
-    var openSize: CGSize { CGSize(width: NotchState.openWidth, height: max(notch.height, 30) + NotchState.content) }
+    var openSize: CGSize { CGSize(width: openWidth, height: max(notch.height, 30) + NotchState.content) }
 }
 
 final class NotchPanel: NSPanel {

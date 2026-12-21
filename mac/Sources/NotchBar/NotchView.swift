@@ -108,10 +108,10 @@ struct TabRow: View {
 
     private func button(_ tab: Tab) -> some View {
         Button { state.tab = tab } label: {
-            Image(systemName: tab.icon).font(.system(size: 12, weight: .medium))
+            Image(systemName: tab.icon).symbolRenderingMode(.monochrome).font(.system(size: 12, weight: .medium))
+                .opacity(state.tab == tab ? 1 : 0.55)
                 .frame(width: 30, height: 24)
                 .background(Capsule().fill(.white.opacity(state.tab == tab ? 0.18 : 0)))
-                .foregroundStyle(.white.opacity(state.tab == tab ? 1 : 0.55))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -164,6 +164,23 @@ struct PillButton: View {
                 .foregroundStyle(strong ? .black : .white)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The Mac greys out its own switches while another app is in front, so on and off look alike.
+struct Switch: View {
+    var name: String
+    @Binding var on: Bool
+    var body: some View {
+        Button { on.toggle() } label: {
+            Capsule().fill(on ? Color.green : Color.white.opacity(0.22)).frame(width: 36, height: 21)
+                .overlay(alignment: on ? .trailing : .leading) { Circle().fill(.white).padding(2) }
+                .animation(.easeOut(duration: 0.15), value: on)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityValue(on ? "On" : "Off")
     }
 }
 

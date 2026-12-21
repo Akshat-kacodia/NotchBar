@@ -374,7 +374,7 @@ struct CalendarPage: View {
     }
 
     var body: some View {
-        HStack(spacing: 20) {
+        HStack(alignment: .top, spacing: 20) {
             VStack(spacing: 5) {
                 HStack {
                     Text(month, format: .dateTime.month(.wide).year()).font(.system(size: 13, weight: .semibold))
@@ -399,7 +399,7 @@ struct CalendarPage: View {
                 }
                 HStack(spacing: 8) {
                     TextField("Add a plan", text: $text).textFieldStyle(.plain).font(.system(size: 12)).onSubmit(add)
-                    Toggle("Remind", isOn: $timed).toggleStyle(.checkbox).font(.system(size: 11))
+                    PillButton(title: timed ? "Remind at" : "Remind", strong: timed) { timed.toggle() }
                     if timed { DatePicker("", selection: $time, displayedComponents: .hourAndMinute).labelsHidden().controlSize(.small) }
                     PillButton(title: "Add", action: add)
                 }
@@ -584,7 +584,7 @@ struct SettingsPage: View {
                 if !detail.isEmpty { Text(detail).font(.system(size: 11)).foregroundStyle(.secondary) }
             }
             Spacer()
-            Toggle(title, isOn: value).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(.green)
+            Switch(name: title, on: value)
         }
     }
 }
