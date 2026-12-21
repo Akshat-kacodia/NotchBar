@@ -1,0 +1,8 @@
+# Personal: notes, plans, file shelf, pinned clipboard items, log
+data/
+
+
+NotchBar.exe
+TopBar.exe*
+old/
+*.pdb
