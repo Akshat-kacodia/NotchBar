@@ -14,6 +14,16 @@ public struct LyricMatch: Sendable {
     public var timed: Bool
     public var lines: [LyricLine]
     public var score: Double
+
+    public init(track: String, artist: String, duration: Double, instrumental: Bool, timed: Bool, lines: [LyricLine], score: Double) {
+        self.track = track
+        self.artist = artist
+        self.duration = duration
+        self.instrumental = instrumental
+        self.timed = timed
+        self.lines = lines
+        self.score = score
+    }
 }
 
 /// Finds lyrics on LRCLIB (lrclib.net), a free community database.
