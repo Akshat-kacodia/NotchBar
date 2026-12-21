@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
@@ -212,20 +211,5 @@ namespace NotchBar
 
         // A pop-up in the pill, or a Windows notification when pop-ups are off.
         void Say(string head, string text) { if (cfg.Popups) Pop(Ui.Letters, head, text, false); else Tell(head, text); }
-
-        [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
-        static extern string SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid id, uint flags, IntPtr token);
-
-        // Opens the Downloads folder with the newest finished file selected.
-        void ShowLatestDownload()
-        {
-            string dir = SHGetKnownFolderPath(new Guid("374DE290-123F-4565-9164-39C4925E467B"), 0, IntPtr.Zero);
-            var unfinished = new[] { ".crdownload", ".part", ".tmp", ".download", ".ini" };
-            var newest = new DirectoryInfo(dir).GetFiles()
-                .Where(f => (f.Attributes & FileAttributes.Hidden) == 0 && !unfinished.Contains(f.Extension.ToLowerInvariant()))
-                .OrderByDescending(f => f.CreationTimeUtc > f.LastWriteTimeUtc ? f.CreationTimeUtc : f.LastWriteTimeUtc).FirstOrDefault();
-            if (newest == null) Sys.Open(dir, null); else Sys.Open("explorer.exe", "/select,\"" + newest.FullName + "\"");
-            CloseBar(false);
-        }
     }
 }

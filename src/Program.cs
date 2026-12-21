@@ -8,6 +8,9 @@ using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("NotchBar")]
 [assembly: AssemblyProduct("NotchBar")]
+[assembly: AssemblyDescription("A notch for Windows")]
+[assembly: AssemblyCompany("Akshat Kacodia")]
+[assembly: AssemblyCopyright("Copyright 2026 Akshat Kacodia")]
 [assembly: AssemblyVersion("1.0.0.0")]
 
 namespace NotchBar
@@ -68,17 +71,12 @@ namespace NotchBar
             }
         }
 
+        // The app's own icon, which is built into the program file.
         static Icon MakeIcon()
         {
-            using (var b = new Bitmap(32, 32))
-            using (var g = Graphics.FromImage(b))
-            {
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                g.Clear(Color.Transparent);
-                using (var frame = new Pen(Color.FromArgb(150, 155, 165), 3)) g.DrawRectangle(frame, 3, 5, 26, 21);
-                using (var fill = new SolidBrush(Color.FromArgb(247, 185, 64))) g.FillRectangle(fill, 9, 5, 14, 8);
-                return Icon.FromHandle(b.GetHicon());
-            }
+            try { var i = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); if (i != null) return i; }
+            catch (Exception ex) { Log.Error("icon", ex); }
+            return SystemIcons.Application;
         }
     }
 }

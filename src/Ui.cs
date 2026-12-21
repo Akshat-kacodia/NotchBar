@@ -22,7 +22,7 @@ namespace NotchBar
             Search = "\uE721", Pin = "\uE718", Unpin = "\uE77A", Gear = "\uE713", Play = "\uF5B0", Pause = "\uE769", Prev = "\uE892", Next = "\uE893",
             Timer = "\uE916", Reset = "\uE72C", Sun = "\uE706", Moon = "\uE708", Cloud = "\uE753", Drop = "\uEB42", Bolt = "\uE945", Note = "\uE70B",
             Upload = "\uE898", Close = "\uE711", Trash = "\uE74D", Vol = "\uE767", Mute = "\uE74F", Wifi = "\uE701", Bluetooth = "\uE702",
-            Camera = "\uE722", Lock = "\uE72E", Coffee = "\uEC32", Desktop = "\uE7F4", Left = "\uE76B", Right = "\uE76C", Music = "\uE8D6", Power = "\uE7E8", CopyGlyph = "\uE8C8", Record = "\uE7C8", Film = "\uE714", Letters = "\uE8C1", Shuffle = "\uE8B1", RepeatAll = "\uE8EE", RepeatOne = "\uE8ED", Download = "\uE896", Phone = "\uE8EA", Headphones = "\uE7F6", BatteryGlyph = "\uE83F";
+            Camera = "\uE722", Lock = "\uE72E", Coffee = "\uEC32", Desktop = "\uE7F4", Left = "\uE76B", Right = "\uE76C", Music = "\uE8D6", Power = "\uE7E8", CopyGlyph = "\uE8C8", Record = "\uE7C8", Film = "\uE714", Letters = "\uE8C1", Shuffle = "\uE8B1", RepeatAll = "\uE8EE", RepeatOne = "\uE8ED", Phone = "\uE8EA", Headphones = "\uE7F6", BatteryGlyph = "\uE83F";
 
         static Brush B(string hex)
         {

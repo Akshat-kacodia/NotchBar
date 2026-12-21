@@ -1,8 +1,10 @@
+<img src="assets/logo.png" width="112" alt="NotchBar logo">
+
 # NotchBar
 
 A notch for Windows: music, lyrics, files, clipboard and search, one hover away. It stays out of the way until your mouse touches the top edge of the screen.
 
-It is one small app of about 300 KB. There is nothing to install, no account and no telemetry.
+It is one small app of under 500 KB. There is nothing to install, no account and no telemetry.
 
 ## What it does
 
@@ -24,6 +26,8 @@ You need 64-bit Windows 10 or 11.
 1. Download this repository.
 2. Double-click `build.bat` to build `NotchBar.exe`. It uses the C# compiler that is already part of Windows, then starts the app.
 3. Move the mouse to the top centre of the screen.
+
+To open it like any other app, double-click `install.bat`. It adds NotchBar to the Start menu and the desktop. Keep the folder where it is afterwards, since the shortcuts point to it.
 
 Windows may warn about an unknown publisher, because the app is not signed. To quit, use the tray icon or Settings (the gear in the bar).
 
@@ -60,7 +64,7 @@ Plain C# and WPF with no packages. It is written in C# 5 syntax so that the comp
 | `src/Dock.cs` | The dock, and matching open windows to apps |
 | `src/Send.cs`, `src/PhoneShare.cs`, `src/Qr.cs` | Send to phone: the page, the local link, the QR code |
 | `src/Focus.cs`, `src/Noise.cs` | Focus sessions, breaks, blocking, history, background sound |
-| `src/ScreenText.cs` | Copy text from the screen, latest download |
+| `src/ScreenText.cs` | Copy text from the screen |
 | `src/Music.cs`, `src/MusicPage.cs` | The music card on Home, and the Music tab |
 | `src/Lyrics.cs` | Finding lyrics on lrclib.net |
 | `src/Recorder.cs` | Screen recording |

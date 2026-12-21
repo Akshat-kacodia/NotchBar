@@ -68,7 +68,7 @@ namespace NotchBar
                 Quick(Ui.Camera, "Screenshot", () => { CloseBar(); Later(350, () => Sys.Open("ms-screenclip:", null)); }, 11),
                 Quick(Ui.Record, "Record the screen", () => Show("record"), 11),
                 Quick(Ui.Letters, "Copy text from the screen", CopyScreenText, 11),
-                Quick(Ui.Download, "Show your latest download", ShowLatestDownload, 0));
+                Quick(Ui.Phone, "Send a file to your phone", ChooseToSend, 0));
             quick.VerticalAlignment = VerticalAlignment.Bottom;
             var laptop = Ui.MakeCard(new Grid().Add(Ui.Row(laptopIcon, laptopText).Top()).Add(quick), 13);
 
