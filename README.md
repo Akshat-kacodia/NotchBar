@@ -2,9 +2,14 @@
 
 # NotchBar
 
-A notch for Windows: music, lyrics, files, clipboard and search, one hover away. It stays out of the way until your mouse touches the top edge of the screen.
+A notch for Windows and Mac: music, lyrics, files and clipboard, one hover away. It stays out of the way until your mouse touches the top edge of the screen.
 
-It is one small app of under 500 KB. There is nothing to install, no account and no telemetry.
+It is one small app for each system, with no account and no telemetry. The two are written separately, so each feels at home where it runs.
+
+- [NotchBar for Windows](#windows)
+- [NotchBar for Mac](#mac)
+
+# Windows
 
 ## What it does
 
@@ -77,4 +82,58 @@ Plain C# and WPF with no packages. It is written in C# 5 syntax so that the comp
 | `src/Ui.cs` | Colours, icons, styles, shared controls |
 | `src/Native.cs` | Windows API calls and the log |
 
+# Mac
 
+Needs macOS 14 (Sonoma) or newer, on Apple silicon or Intel. On a MacBook with a notch it grows out of the notch. On any other Mac it is a small pill at the top.
+
+## What the Mac version does
+
+- **Screenshots go to the clipboard:** take one as usual and paste it straight away. The file is still saved.
+- **Clipboard history:** the last 50 things you copied, with search and pins. A click copies one again, then press ⌘V.
+- **Music:** Spotify and Apple Music, with controls and lyrics that follow the song
+- **Files:** park files on the notch, drag them out, AirDrop them, or send one to any phone with a QR code
+- **Copy text:** capture part of the screen and get its words
+- **Show desktop:** hides every window, and brings them back
+- **Calendar** with reminders, a **focus timer**, weather, notes, volume and keep awake
+
+There are no desktop widgets, dock or app search, because the Mac has its own.
+
+## Install it on a Mac
+
+1. Download `NotchBar-mac.zip` from the [Releases page](https://github.com/Akshat-kacodia/NotchBar/releases) and open it.
+2. Drag NotchBar into Applications and open it. The Mac says it could not check the app. Press Done.
+3. Open **System Settings > Privacy & Security**, scroll down, and press **Open Anyway** next to NotchBar.
+
+Step 3 is needed once for each version, because the app is not notarized. That takes a paid Apple developer account.
+
+| Shortcut | What it does |
+|---|---|
+| Control+Option+N | Open NotchBar |
+| Control+Option+V | Open the clipboard |
+
+## What it asks for
+
+| Permission | Why | If you say no |
+|---|---|---|
+| Desktop folder | To notice new screenshots | Screenshots are not copied |
+| Control Spotify or Music | To show and control the song | No music in the notch |
+| Clipboard, on Macs that ask | To keep the history | No history |
+
+It never asks for Accessibility, Screen Recording or Full Disk Access. After an update the Mac may ask again, because the app is not signed with an Apple account.
+
+Notes, plans, pins and settings stay on your Mac, unencrypted. Weather, lyrics and Send to phone go online as described for Windows, except that lyrics are looked up for every song that starts.
+
+## Build it yourself
+
+With Xcode 16.3 or newer, run `bash mac/build.sh`. The app appears in `mac/build`. Without a Mac, GitHub builds it on every push: see the Actions tab. Pushing a tag such as `v1.0` also puts it on the Releases page.
+
+| File in `mac/Sources` | What is in it |
+|---|---|
+| `NotchBar/NotchWindow.swift` | Finding the notch, opening and closing |
+| `NotchBar/NotchView.swift`, `NotchBar/Pages.swift` | Everything you see |
+| `NotchBar/Player.swift` | Spotify and Apple Music |
+| `NotchBar/Shots.swift` | Copying screenshots, and text from the screen |
+| `NotchBar/Clips.swift` | Clipboard history |
+| `NotchBar/Phone.swift` | File shelf and Send to phone |
+| `NotchBar/Planner.swift`, `NotchBar/Machine.swift` | Plans, focus, battery, volume, weather |
+| `NotchBarCore` | Lyrics matching and other logic, with tests in `mac/Tests` |

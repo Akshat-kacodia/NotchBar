@@ -297,6 +297,8 @@ namespace NotchBar
             };
             dropStrip.DragEnter += enter; dropStrip.DragOver += enter;
             dropStrip.Drop += OnDrop;
+            // Alt+F4 would close it for good, and dragging to the top would stop working.
+            dropStrip.Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e) { e.Cancel = true; };
         }
 
         void ShowStrip(bool on, Native.RECT m)

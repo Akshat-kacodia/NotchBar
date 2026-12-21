@@ -6,3 +6,8 @@ NotchBar.exe
 TopBar.exe*
 old/
 *.pdb
+
+# Mac build output
+mac/.build/
+mac/build/
+.DS_Store

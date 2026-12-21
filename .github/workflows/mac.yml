@@ -1,0 +1,65 @@
+name: Mac app
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test
+        working-directory: mac
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee test.log || { grep -E "error:" test.log | sort -u | head -20 | sed 's/^/::error::/'; exit 1; }
+
+      - name: Build
+        run: |
+          set -o pipefail
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export VERSION="${GITHUB_REF_NAME#v}"; fi
+          bash mac/build.sh 2>&1 | tee build.log || { grep -E "error:" build.log | sort -u | head -20 | sed 's/^/::error::/'; exit 1; }
+
+      - name: Start it and take pictures
+        run: |
+          mac/build/NotchBar.app/Contents/MacOS/NotchBar --pictures "$PWD/pictures"
+          ls pictures/home.png
+          open mac/build/NotchBar.app
+          sleep 8
+          pgrep -x NotchBar || { echo "::error::NotchBar closed by itself"; exit 1; }
+          screencapture -x pictures/screen.png || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NotchBar-mac
+          path: mac/build/NotchBar-mac.zip
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: pictures
+
+  # Only for tags such as v1.0: puts the app on the Releases page.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: NotchBar-mac
+      - run: gh release create "$GITHUB_REF_NAME" NotchBar-mac.zip --repo "$GITHUB_REPOSITORY" --title "NotchBar $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
