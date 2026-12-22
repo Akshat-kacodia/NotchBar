@@ -39,7 +39,6 @@ b,strong{font-weight:560}
 h1,h2{font-family:var(--serif);font-weight:400;letter-spacing:-.015em;margin:0}
 
 /* ========== The notch, drawn like the real app ========== */
-.edge{position:fixed;inset:0 0 auto 0;height:8px;z-index:40}
 .notch{position:fixed;top:0;left:50%;z-index:50;transform:translateX(-50%);
   width:230px;height:36px;border-radius:0 0 19px 19px;overflow:hidden;background:#000;
   box-shadow:0 0 0 1px rgba(255,255,255,.06),0 10px 40px rgba(var(--glow),.4);
@@ -252,7 +251,6 @@ footer p{margin:0}
  <symbol id="m-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
 </defs></svg>
 
-<div class="edge" id="edge" aria-hidden="true"></div>
 <div class="notch" id="notch">
   <button class="pill" id="pill" aria-expanded="false" aria-controls="pin" aria-label="Open the bar to try NotchBar">
     <span class="art pin-cover" aria-hidden="true"></span>
@@ -595,24 +593,36 @@ footer p{margin:0}
   }).catch(function(){});
 
   /* The notch */
-  var notch = document.getElementById("notch"), pill = document.getElementById("pill"), edge = document.getElementById("edge");
-  var closeTimer, touched = false;
+  var notch = document.getElementById("notch"), pill = document.getElementById("pill");
+  var closeTimer = null;
   function size(){
     var w = Math.min(920, window.innerWidth - 16), s = w / 1000;
     notch.style.setProperty("--s", s);
     notch.style.setProperty("--w", w + "px");
     notch.style.setProperty("--h", Math.round(332 * s) + "px");
   }
-  function open(){ clearTimeout(closeTimer); size(); notch.classList.add("open"); pill.setAttribute("aria-expanded", "true"); }
-  function close(){ notch.classList.remove("open"); pill.setAttribute("aria-expanded", "false"); }
-  function later(){ clearTimeout(closeTimer); closeTimer = setTimeout(close, 450); }
-  edge.addEventListener("mouseenter", function(){ touched = true; open(); });
-  notch.addEventListener("mouseenter", function(){ touched = true; open(); });
-  notch.addEventListener("mouseleave", later);
-  edge.addEventListener("mouseleave", function(e){ if (!notch.contains(e.relatedTarget)) later(); });
-  pill.addEventListener("click", function(){ touched = true; open(); var t = notch.querySelector('.tab[aria-selected="true"]'); if (t) t.focus(); });
-  notch.addEventListener("focusout", function(e){ if (!notch.contains(e.relatedTarget)) later(); });
-  document.addEventListener("keydown", function(e){ if (e.key === "Escape" && notch.classList.contains("open")) { close(); pill.focus(); } });
+  function open(){ clearTimeout(closeTimer); closeTimer = null; size(); notch.classList.add("open"); pill.setAttribute("aria-expanded", "true"); }
+  function close(){ clearTimeout(closeTimer); closeTimer = null; notch.classList.remove("open"); pill.setAttribute("aria-expanded", "false"); }
+  var isOpen = function(){ return notch.classList.contains("open"); };
+  function near(e){
+    var r = notch.getBoundingClientRect();
+    return e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY <= r.bottom + 6;
+  }
+  // Opens when the mouse touches the notch or the top of the page around it, closes soon after it moves away.
+  notch.addEventListener("mouseenter", open);
+  document.addEventListener("mousemove", function(e){
+    if (!isOpen()) {
+      if (e.clientY <= 4 && Math.abs(e.clientX - window.innerWidth / 2) < 320) open();
+      return;
+    }
+    if (near(e)) { clearTimeout(closeTimer); closeTimer = null; }
+    else if (!closeTimer) closeTimer = setTimeout(close, 350);
+  });
+  document.documentElement.addEventListener("mouseleave", function(){ if (isOpen()) { clearTimeout(closeTimer); closeTimer = setTimeout(close, 350); } });
+  window.addEventListener("blur", close);
+  pill.addEventListener("click", function(){ open(); var t = notch.querySelector('.tab[aria-selected="true"]'); if (t) t.focus(); });
+  notch.addEventListener("focusout", function(e){ if (e.relatedTarget && !notch.contains(e.relatedTarget)) close(); });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape" && isOpen()) { close(); pill.focus(); } });
   document.addEventListener("click", function(e){ if (!notch.contains(e.target)) close(); });
   window.addEventListener("resize", size);
   size();
@@ -625,7 +635,7 @@ footer p{margin:0}
     title.textContent = t.getAttribute("data-title");
   }
   each(tabs, function(t, i){
-    t.addEventListener("click", function(e){ e.stopPropagation(); touched = true; page(t); });
+    t.addEventListener("click", function(e){ e.stopPropagation(); page(t); });
     t.addEventListener("keydown", function(e){
       var n = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : -1;
       if (n >= 0 && n < tabs.length) { e.preventDefault(); page(tabs[n]); tabs[n].focus(); }
@@ -644,13 +654,6 @@ footer p{margin:0}
     if (!notch.classList.contains("open") || !notch.querySelector('.pg[data-page="music"]').classList.contains("on")) return;
     cur = (cur + 1) % lines.length; lyric();
   }, 2600);
-
-  /* Show once what it does, then get out of the way */
-  if (!reduce) setTimeout(function(){
-    if (touched) return;
-    open();
-    setTimeout(function(){ if (!touched) close(); }, 3000);
-  }, 1000);
 
   /* Feature tour */
   var stops = document.querySelectorAll(".stop"), pics = document.querySelectorAll("#screen img");
