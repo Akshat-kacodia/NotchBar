@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotchBar: a notch for Windows and Mac</title>
+<meta name="description" content="Music, lyrics, files and clipboard, one hover away. A free drop-down bar for Windows 10 and 11, and macOS 14 or newer.">
+<meta property="og:title" content="NotchBar: a notch for Windows and Mac">
+<meta property="og:description" content="Music, lyrics, files and clipboard, one hover away.">
+<meta property="og:image" content="https://akshat-kacodia.github.io/NotchBar/demo-poster.jpg">
+<meta name="theme-color" content="#130D21">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#130D21; --raise:#1B1430; --line:#2B2242; --text:#F3F0FA; --muted:#A79FC2;
+  --violet:#9C85FF; --button:#6B4DFF; --button-hover:#7D62FF; --glow:107,77,255; --notch:#000;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"Instrument Sans", "Segoe UI", system-ui, sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font:400 18px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+img,video{display:block;max-width:100%}
+a{color:var(--violet);text-underline-offset:3px}
+a:hover{color:var(--text)}
+:focus-visible{outline:3px solid var(--violet);outline-offset:3px;border-radius:6px}
+.wrap{width:min(1160px,100% - 48px);margin-inline:auto}
+b,strong{font-weight:600}
+
+/* The notch: the page itself is the screen */
+.edge{position:fixed;inset:0 0 auto 0;height:8px;z-index:20}
+.notch{position:fixed;top:0;left:50%;z-index:30;transform:translateX(-50%);
+  width:196px;height:34px;background:var(--notch);border-radius:0 0 20px 20px;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(255,255,255,.07),0 8px 40px rgba(var(--glow),.45);
+  transition:width .42s cubic-bezier(.3,1.25,.4,1),height .42s cubic-bezier(.3,1.25,.4,1),border-radius .42s}
+.notch.open{width:var(--w);height:var(--h);border-radius:0 0 26px 26px;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 30px 90px rgba(0,0,0,.6),0 10px 70px rgba(var(--glow),.35)}
+.pill{all:unset;cursor:pointer;position:absolute;inset:0 0 auto 0;height:34px;display:flex;align-items:center;justify-content:center;gap:3px}
+.pill i{width:3px;border-radius:2px;background:#fff;opacity:.9}
+.pill i:nth-child(1){height:7px}.pill i:nth-child(2){height:13px}.pill i:nth-child(3){height:9px}.pill i:nth-child(4){height:5px}
+.pill:focus-visible{outline-offset:-4px}
+.notch.open .pill{opacity:0;pointer-events:none}
+.panel{position:absolute;left:0;right:0;top:0;padding:12px 12px 10px;opacity:0;transition:opacity .2s}
+.notch.open .panel{opacity:1;transition-delay:.12s}
+.panel img{width:100%;height:auto;border-radius:16px;aspect-ratio:1200/390;object-fit:cover;background:#1d1d22}
+.tabs{display:flex;justify-content:center;gap:4px;margin-top:9px}
+.tabs button{all:unset;cursor:pointer;color:#bdbac8;font:500 14px/1 var(--body);padding:7px 12px;border-radius:999px}
+.tabs button[aria-selected="true"]{background:#fff;color:#000}
+.tabs button:hover{color:#fff}.tabs button[aria-selected="true"]:hover{color:#000}
+
+/* Hero */
+.top{background:
+  radial-gradient(44% 46% at 50% 0%, rgba(var(--glow),.42), rgba(var(--glow),0) 100%),
+  radial-gradient(80% 60% at 50% 0%, rgba(var(--glow),.12), rgba(var(--glow),0) 100%)}
+.hero{text-align:center;padding:132px 0 60px}
+.hero .mark{width:76px;height:76px;margin:0 auto 28px;border-radius:18px;box-shadow:0 12px 40px rgba(var(--glow),.45)}
+h1{font:780 clamp(52px,9vw,116px)/.92 var(--display);font-variation-settings:"wdth" 78,"opsz" 96;letter-spacing:-.035em;margin:0 auto}
+.nw{white-space:nowrap}
+.lede{font-size:clamp(19px,2.2vw,23px);color:var(--muted);max-width:34ch;margin:24px auto 0}
+.hint{font-size:15px;color:var(--muted);margin:14px 0 0}
+.hint b{color:var(--text)}
+.get{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:38px}
+.btn{display:inline-flex;align-items:center;gap:12px;text-decoration:none;padding:15px 24px 15px 20px;border-radius:14px;
+  border:1px solid #3A305A;color:var(--text);background:rgba(255,255,255,.04);text-align:left;transition:background .15s,border-color .15s,box-shadow .15s}
+.btn svg{flex:none}
+.btn span{display:flex;flex-direction:column;line-height:1.2}
+.btn strong{font:600 18px/1.2 var(--body)}
+.btn small{font-size:14px;color:var(--muted)}
+.btn:hover{background:rgba(255,255,255,.09);border-color:#56487F;color:var(--text)}
+.btn.main{background:var(--button);border-color:var(--button);box-shadow:0 10px 36px rgba(var(--glow),.45)}
+.btn.main small{color:rgba(255,255,255,.78)}
+.btn.main:hover{background:var(--button-hover);border-color:var(--button-hover)}
+.meta{font-size:15px;color:var(--muted);margin:18px auto 0;max-width:52ch}
+.status{min-height:24px;font-size:15px;margin:10px 0 0}
+.phone-note{display:none;font-size:16px;background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:12px 16px;max-width:36ch;margin:22px auto 0}
+.is-phone .phone-note{display:block}
+
+/* Video */
+.film{padding:16px 0 104px;position:relative}
+.film video{position:relative;width:100%;aspect-ratio:16/9;border-radius:20px;background:#000;border:1px solid #2E2548;
+  box-shadow:0 40px 120px -30px rgba(var(--glow),.55)}
+.film p{font-size:15px;color:var(--muted);margin:14px 0 0;text-align:center}
+
+/* Sections */
+section.part{padding:96px 0;border-top:1px solid var(--line)}
+h2{font:740 clamp(36px,4.8vw,56px)/1 var(--display);font-variation-settings:"wdth" 82,"opsz" 60;letter-spacing:-.025em;margin:0}
+.head{margin-bottom:44px}
+.head p{margin:14px 0 0;color:var(--muted);max-width:52ch}
+
+/* Feature tour */
+.tour{display:grid;grid-template-columns:minmax(300px,.8fr) 1.45fr;gap:56px;align-items:start}
+.stops{list-style:none;margin:0;padding:0}
+.stop{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;padding:13px 0 13px 20px;border-left:2px solid var(--line);transition:border-color .2s}
+.stop b{display:block;font:600 18px/1.3 var(--body);color:var(--muted);transition:color .2s}
+.stop span{display:block;font-size:16px;line-height:1.5;color:#7F7799;margin-top:3px;transition:color .2s}
+.stop:hover b{color:var(--text)}
+.stop[aria-selected="true"]{border-left-color:var(--violet)}
+.stop[aria-selected="true"] b{color:var(--text)}
+.stop[aria-selected="true"] span{color:var(--muted)}
+.stop:focus-visible{outline-offset:-2px;border-radius:0 8px 8px 0}
+.stage{position:sticky;top:64px;margin:0}
+.screen{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#0B0911;border:1px solid #2E2548;
+  box-shadow:0 30px 90px -30px rgba(var(--glow),.5)}
+.screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}
+.screen img.on{opacity:1}
+.stage figcaption{font-size:15px;color:var(--muted);margin-top:14px}
+.also{margin:40px 0 0;color:var(--muted);font-size:16px;max-width:70ch}
+.also b{color:var(--text)}
+kbd{font:600 14px/1 var(--body);color:var(--text);background:var(--raise);border:1px solid #3A305A;border-bottom-width:2px;border-radius:6px;padding:3px 7px;white-space:nowrap}
+
+/* Mac */
+.mac{display:grid;grid-template-columns:1fr 1.25fr;gap:56px;align-items:center}
+.mac .sub{color:var(--muted);margin:14px 0 0}
+.mac ul{list-style:none;margin:28px 0 0;padding:0}
+.mac li{padding:11px 0;border-top:1px solid var(--line);color:var(--muted);font-size:17px}
+.mac li b{color:var(--text)}
+.mac .pic img{width:100%;height:auto;border-radius:18px;border:1px solid #2E2548;box-shadow:0 30px 90px -30px rgba(var(--glow),.5)}
+.mac .pic p{font-size:15px;color:var(--muted);margin:14px 0 0}
+
+/* Install */
+.install{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.os{background:var(--raise);border:1px solid var(--line);border-radius:20px;padding:30px 32px;transition:border-color .3s,box-shadow .3s}
+.os.lit{border-color:var(--button);box-shadow:0 0 0 1px var(--button),0 20px 60px -20px rgba(var(--glow),.6)}
+.os h3{font:700 28px/1.1 var(--display);font-variation-settings:"wdth" 85;margin:0 0 4px}
+.os .need{color:var(--muted);font-size:15px;margin:0 0 20px}
+.os ol{margin:0;padding:0;list-style:none;counter-reset:s}
+.os li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:12px;padding:9px 0}
+.os li::before{content:counter(s);width:28px;height:28px;border-radius:50%;background:rgba(var(--glow),.22);color:#D6CCFF;font:600 14px/28px var(--body);text-align:center;margin-top:1px}
+.os .after{margin:16px 0 0;padding:16px 0 0 0;border-top:1px solid var(--line);color:var(--muted);font-size:16px}
+
+/* Privacy */
+.privacy{display:grid;grid-template-columns:1fr 1.25fr;gap:56px;align-items:start}
+.privacy p{margin:0 0 14px}
+.privacy ul{margin:0;padding:0;list-style:none}
+.privacy li{padding:12px 0;border-top:1px solid var(--line);color:var(--muted)}
+.privacy li b{color:var(--text)}
+
+/* Last call */
+.last{text-align:center;padding:110px 0 120px;border-top:1px solid var(--line);
+  background:radial-gradient(50% 70% at 50% 100%, rgba(var(--glow),.3), rgba(var(--glow),0) 100%)}
+.last img{width:64px;height:64px;border-radius:15px;margin:0 auto 24px}
+.last p{color:var(--muted);margin:14px auto 0}
+
+footer{border-top:1px solid var(--line);padding:32px 0 48px;font-size:15px;color:var(--muted);display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between}
+footer p{margin:0}
+
+@media (max-width:860px){
+  body{font-size:17px}
+  .hero{padding-top:104px}
+  .nw{white-space:normal}
+  .get{flex-direction:column;align-items:stretch;max-width:340px;margin-inline:auto}
+  .tabs button{padding:6px 8px;font-size:12px}
+  section.part{padding:72px 0}
+  .tour{grid-template-columns:1fr;gap:20px}
+  .stage{order:-1;top:42px;z-index:5;background:var(--bg);padding:6px 0 10px}
+  .stage figcaption{display:none}
+  .stop{padding:11px 0 11px 16px}
+  .mac,.privacy,.install{grid-template-columns:1fr;gap:36px}
+  .install{gap:16px}
+  .os{padding:24px 22px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .notch,.panel,.os,.btn,.screen img,.stop,.stop b,.stop span{transition:none}
+}
+</style>
+</head>
+<body>
+
+<div class="edge" id="edge" aria-hidden="true"></div>
+<div class="notch" id="notch">
+  <button class="pill" id="pill" aria-expanded="false" aria-controls="panel" aria-label="Open the bar to see NotchBar">
+    <i></i><i></i><i></i><i></i>
+  </button>
+  <div class="panel" id="panel">
+    <img id="shot" src="shots/controls.jpg" width="1200" height="390" alt="The Controls panel in NotchBar for Windows: volume, brightness, dark mode, screenshot, record and more">
+    <div class="tabs" role="tablist" aria-label="Panels">
+      <button role="tab" aria-selected="true" data-shot="controls" data-alt="Volume, brightness, dark mode, screenshot, record and more">Controls</button>
+      <button role="tab" aria-selected="false" data-shot="focus" data-alt="A timer, sessions of 15 to 90 minutes, blocking and a daily goal">Focus</button>
+      <button role="tab" aria-selected="false" data-shot="record" data-alt="Screen recording with laptop sound and microphone">Record</button>
+      <button role="tab" aria-selected="false" data-shot="search" data-alt="Apps, files, projects and sums from one box">Search</button>
+      <button role="tab" aria-selected="false" data-shot="settings" data-alt="Weather city, opening width, focus and display options">Settings</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <div class="top">
+    <header class="hero wrap">
+      <img class="mark" src="logo.png" width="76" height="76" alt="">
+      <h1>A notch for <span class="nw">Windows and Mac</span></h1>
+      <p class="lede">Music, lyrics, files and clipboard, one hover away. It stays hidden until your mouse touches the top of the screen.</p>
+      <p class="hint" id="hint">Try it here: <b>move your mouse to the top of this page.</b></p>
+
+      <div class="get">
+        <a class="btn" data-os="windows" href="https://github.com/Akshat-kacodia/NotchBar/releases/latest/download/NotchBar-windows.zip">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>
+          <span><strong>Download for Windows</strong><small data-size>Windows 10 and 11</small></span>
+        </a>
+        <a class="btn" data-os="mac" href="https://github.com/Akshat-kacodia/NotchBar/releases/latest/download/NotchBar-mac.zip">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>
+          <span><strong>Download for Mac</strong><small data-size>macOS 14 Sonoma or newer</small></span>
+        </a>
+      </div>
+      <p class="status" role="status" aria-live="polite"></p>
+      <p class="phone-note">NotchBar runs on computers. Open this page on your PC or Mac to download it.</p>
+      <p class="meta" data-meta>Free, with no account and no tracking.</p>
+    </header>
+
+    <div class="film wrap">
+      <video controls preload="none" poster="demo-poster.jpg" playsinline aria-label="NotchBar demo, 60 seconds">
+        <source src="demo.mp4" type="video/mp4">
+      </video>
+      <p>See it in 60 seconds, with sound.</p>
+    </div>
+  </div>
+
+  <section class="part wrap" id="features" aria-labelledby="features-title">
+    <div class="head">
+      <h2 id="features-title">What's in the bar</h2>
+      <p>Point at a feature to see it. These pictures are from Windows; the Mac version is below.</p>
+    </div>
+    <div class="tour">
+      <ul class="stops" role="tablist" aria-orientation="vertical" aria-label="Features">
+        <li><button class="stop" role="tab" aria-selected="true" data-pic="home"><b>Home and music</b><span>The song with lyrics that follow along, weather, notes and today's plan</span></button></li>
+        <li><button class="stop" role="tab" aria-selected="false" data-pic="clipboard"><b>Clipboard</b><span>Searchable history of text and images. Click to paste, pin what you reuse</span></button></li>
+        <li><button class="stop" role="tab" aria-selected="false" data-pic="copytext"><b>Copy text from the screen</b><span>Drag over a video, image or error message to copy its words</span></button></li>
+        <li><button class="stop" role="tab" aria-selected="false" data-pic="phone"><b>Files and send to phone</b><span>Park files, drag them out later, or scan a QR code to get one on your phone</span></button></li>
+        <li><button class="stop" role="tab" aria-selected="false" data-pic="controls"><b>Controls</b><span>Volume, brightness, dark mode, stay awake and screenshots</span></button></li>
+        <li><button class="stop" role="tab" aria-selected="false" data-pic="record"><b>Screen recording</b><span>Records with laptop sound and your microphone, from anywhere with <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>R</kbd></span></button></li>
+        <li><button class="stop" role="tab" aria-selected="false" data-pic="focus"><b>Focus</b><span>Timed sessions with breaks, background sound, and optional blocking of apps and sites</span></button></li>
+        <li><button class="stop" role="tab" aria-selected="false" data-pic="search"><b>Search</b><span>Apps, files, code projects and quick sums, with <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Space</kbd></span></button></li>
+        <li><button class="stop" role="tab" aria-selected="false" data-pic="claude"><b>Claude Code approvals</b><span>When an agent asks for permission, the bar drops down so you can allow or deny it</span></button></li>
+        <li><button class="stop" role="tab" aria-selected="false" data-pic="dock"><b>Dock</b><span>Optional. Drag icons to arrange them, right-click for windows, and see a red dot when an app needs you</span></button></li>
+      </ul>
+      <figure class="stage" aria-live="polite">
+        <div class="screen" id="screen">
+          <img class="on" src="tour/home.jpg" width="1280" height="720" alt="The Home panel: a song playing with its album art, weather, notes and the next plan">
+          <img src="tour/clipboard.jpg" width="1280" height="720" loading="lazy" alt="Clipboard history with a screenshot, a command, a message and a colour">
+          <img src="tour/copytext.jpg" width="1280" height="720" loading="lazy" alt="Three lines of code in a video selected and copied as text">
+          <img src="tour/phone.jpg" width="1280" height="720" loading="lazy" alt="A video file with a QR code beside it, and a phone downloading it">
+          <img src="tour/controls.jpg" width="1280" height="720" loading="lazy" alt="Controls: volume and brightness sliders and quick switches">
+          <img src="tour/record.jpg" width="1280" height="720" loading="lazy" alt="Recording the screen, 9 seconds in, with a Stop button">
+          <img src="tour/focus.jpg" width="1280" height="720" loading="lazy" alt="A 15 minute focus timer with options to block distractions">
+          <img src="tour/search.jpg" width="1280" height="720" loading="lazy" alt="Search with a grid of pinned apps">
+          <img src="tour/claude.jpg" width="1280" height="720" loading="lazy" alt="Claude Code requests: two allowed, one waiting">
+          <img src="tour/dock.jpg" width="1280" height="720" loading="lazy" alt="The dock with app icons and a red dot on one">
+        </div>
+        <figcaption id="caption">Home and music</figcaption>
+      </figure>
+    </div>
+    <p class="also">Also on Windows: <b>a calendar</b> that reminds you before plans, and <b>a desktop clock</b> with weather and your next plan.</p>
+  </section>
+
+  <section class="part wrap" id="mac" aria-labelledby="mac-title">
+    <div class="mac">
+      <div>
+        <h2 id="mac-title">On a Mac, it grows out of the notch</h2>
+        <p class="sub">Written separately for macOS, so it feels at home there. On Macs without a notch it's a small pill at the top.</p>
+        <ul>
+          <li><b>Screenshots</b> go straight to your clipboard. The file is still saved.</li>
+          <li><b>Clipboard history</b> of the last 50 things you copied, with <kbd>Control</kbd> <kbd>Option</kbd> <kbd>V</kbd></li>
+          <li><b>Music</b> from Spotify and Apple Music, with lyrics</li>
+          <li><b>Files</b> to park, AirDrop, or send to any phone with a QR code</li>
+          <li><b>Claude Code</b> requests with Allow and Deny</li>
+          <li><b>Copy text</b>, show desktop, calendar, focus timer, weather and notes</li>
+        </ul>
+      </div>
+      <div class="pic">
+        <img src="tour/mac.jpg" width="1280" height="634" alt="NotchBar open below a MacBook's notch, showing the song, today's plans and buttons for capture, copy text and send to phone">
+        <p>No dock or app search on Mac, because macOS already has them.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="part wrap" id="install" aria-labelledby="install-title">
+    <div class="head">
+      <h2 id="install-title">Open it in a minute</h2>
+      <p>Your computer will warn you once, because NotchBar isn't signed by a paid developer account. Here's how to get past it.</p>
+    </div>
+    <div class="install">
+      <div class="os" id="install-windows">
+        <h3>Windows</h3>
+        <p class="need">64-bit Windows 10 or 11</p>
+        <ol>
+          <li><span>Open <b>NotchBar-windows.zip</b> from your downloads.</span></li>
+          <li><span>Drag the <b>NotchBar</b> folder out of it, for example into Documents. Keep it there: your notes and files are saved inside it.</span></li>
+          <li><span>Double-click <b>install.bat</b> in that folder. It adds NotchBar to the Start menu and the desktop, then starts it.</span></li>
+          <li><span>If Windows shows a warning, press <b>More info</b>, then <b>Run anyway</b>.</span></li>
+        </ol>
+        <p class="after">Then move your mouse to the top centre of the screen. Search opens with <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Space</kbd>.</p>
+      </div>
+      <div class="os" id="install-mac">
+        <h3>Mac</h3>
+        <p class="need">macOS 14 Sonoma or newer, Apple silicon or Intel</p>
+        <ol>
+          <li><span>Open <b>NotchBar-mac.zip</b> from your downloads.</span></li>
+          <li><span>Drag <b>NotchBar</b> into Applications and open it. The Mac says it could not check the app. Press <b>Done</b>.</span></li>
+          <li><span>Open <b>System Settings</b>, then <b>Privacy &amp; Security</b>. Scroll down and press <b>Open Anyway</b> next to NotchBar.</span></li>
+        </ol>
+        <p class="after">You'll do step 3 once for each new version. Open the bar any time with <kbd>Control</kbd> <kbd>Option</kbd> <kbd>N</kbd>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="part wrap" id="privacy" aria-labelledby="privacy-title">
+    <div class="privacy">
+      <h2 id="privacy-title">Yours stays yours</h2>
+      <div>
+        <p>No account, no ads and no tracking. Notes, plans, pins and settings stay on your computer. NotchBar goes online for three things only:</p>
+        <ul>
+          <li><b>Weather.</b> Open-Meteo gets the city you choose.</li>
+          <li><b>Lyrics.</b> LRCLIB gets the song's title, artist and length. You can turn lyrics off.</li>
+          <li><b>Send to phone.</b> A link on your own network, open only while you're sharing.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="last" aria-labelledby="last-title">
+    <div class="wrap">
+      <img src="logo.png" width="64" height="64" alt="">
+      <h2 id="last-title">Get NotchBar</h2>
+      <p>Free for Windows and Mac.</p>
+      <div class="get">
+        <a class="btn" data-os="windows" href="https://github.com/Akshat-kacodia/NotchBar/releases/latest/download/NotchBar-windows.zip">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>
+          <span><strong>Download for Windows</strong><small data-size>Windows 10 and 11</small></span>
+        </a>
+        <a class="btn" data-os="mac" href="https://github.com/Akshat-kacodia/NotchBar/releases/latest/download/NotchBar-mac.zip">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>
+          <span><strong>Download for Mac</strong><small data-size>macOS 14 Sonoma or newer</small></span>
+        </a>
+      </div>
+      <p class="status" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <footer class="wrap">
+    <p>Source code, older versions and the full guide are on <a href="https://github.com/Akshat-kacodia/NotchBar">GitHub</a>.</p>
+    <p>Made by Akshat Kacodia.</p>
+  </footer>
+</main>
+
+<script>
+(function(){
+  var REPO = "Akshat-kacodia/NotchBar";
+  var each = function(list, fn){ Array.prototype.forEach.call(list, fn); };
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* Which computer is this? */
+  var ua = navigator.userAgent, plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+  var phone = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Mac/.test(plat) && navigator.maxTouchPoints > 1);
+  var os = phone ? "" : /Mac/i.test(plat + ua) ? "mac" : /Win/i.test(plat + ua) ? "windows" : "";
+  if (phone) document.documentElement.classList.add("is-phone");
+  if (phone || !matchMedia("(hover: hover)").matches) document.getElementById("hint").textContent = "Tap the black bar at the top to try it.";
+
+  var buttons = document.querySelectorAll(".btn[data-os]");
+  each(document.querySelectorAll(".get"), function(g){
+    var w = g.querySelector('[data-os="windows"]'), m = g.querySelector('[data-os="mac"]');
+    if (os === "mac") { g.insertBefore(m, w); m.classList.add("main"); }
+    else if (os === "windows") w.classList.add("main");
+  });
+
+  /* Downloads: say what happens next */
+  var names = {windows: "Windows", mac: "Mac"};
+  each(buttons, function(a){
+    a.addEventListener("click", function(){
+      var o = a.getAttribute("data-os");
+      var s = a.closest(".get").parentNode.querySelector(".status");
+      s.innerHTML = "Downloading NotchBar for " + names[o] + ". <a href=\"#install-" + o + "\">See how to open it</a>.";
+      ["windows","mac"].forEach(function(k){ document.getElementById("install-" + k).classList.toggle("lit", k === o); });
+    });
+  });
+
+  /* Version and sizes from the latest release */
+  function mb(b){ return (b / 1048576).toFixed(1) + " MB"; }
+  fetch("https://api.github.com/repos/" + REPO + "/releases/latest").then(function(r){ return r.ok ? r.json() : null; }).then(function(rel){
+    if (!rel) return;
+    var found = {};
+    (rel.assets || []).forEach(function(x){ found[x.name] = x; });
+    each(buttons, function(a){
+      var x = found["NotchBar-" + a.getAttribute("data-os") + ".zip"], small = a.querySelector("[data-size]");
+      if (x) small.textContent = small.textContent + ", " + mb(x.size);
+      else a.href = rel.html_url;   // not in this release yet: open the release page instead
+    });
+    var d = new Date(rel.published_at);
+    document.querySelector("[data-meta]").textContent = "Version " + rel.tag_name.replace(/^v/, "") + ", released " +
+      d.toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"}) + ". Free, with no account and no tracking.";
+  }).catch(function(){});
+
+  /* The notch */
+  var notch = document.getElementById("notch"), pill = document.getElementById("pill");
+  var shot = document.getElementById("shot"), edge = document.getElementById("edge");
+  var closeTimer, touched = false;
+  function size(){
+    var w = Math.min(880, window.innerWidth - 16);
+    notch.style.setProperty("--w", w + "px");
+    notch.style.setProperty("--h", Math.round((w - 24) * 390 / 1200 + 12 + 9 + 30 + 12) + "px");
+  }
+  function open(){ clearTimeout(closeTimer); size(); notch.classList.add("open"); pill.setAttribute("aria-expanded", "true"); }
+  function close(){ notch.classList.remove("open"); pill.setAttribute("aria-expanded", "false"); }
+  function later(){ clearTimeout(closeTimer); closeTimer = setTimeout(close, 450); }
+  edge.addEventListener("mouseenter", function(){ touched = true; open(); });
+  notch.addEventListener("mouseenter", function(){ touched = true; open(); });
+  notch.addEventListener("mouseleave", later);
+  edge.addEventListener("mouseleave", function(e){ if (!notch.contains(e.relatedTarget)) later(); });
+  pill.addEventListener("click", function(){ touched = true; notch.classList.contains("open") ? close() : open(); });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape" && notch.classList.contains("open")) { close(); pill.focus(); } });
+  document.addEventListener("click", function(e){ if (!notch.contains(e.target)) close(); });
+  window.addEventListener("resize", size);
+
+  var tabs = notch.querySelectorAll(".tabs button");
+  each(tabs, function(b){
+    new Image().src = "shots/" + b.getAttribute("data-shot") + ".jpg";
+    b.addEventListener("click", function(e){
+      e.stopPropagation();
+      each(tabs, function(t){ t.setAttribute("aria-selected", t === b ? "true" : "false"); });
+      shot.src = "shots/" + b.getAttribute("data-shot") + ".jpg";
+      shot.alt = "The " + b.textContent + " panel in NotchBar for Windows: " + b.getAttribute("data-alt");
+    });
+  });
+
+  /* Show once what it does, then get out of the way */
+  if (!reduce) setTimeout(function(){
+    if (touched) return;
+    open();
+    setTimeout(function(){ if (!touched) close(); }, 2600);
+  }, 900);
+
+  /* Feature tour */
+  var stops = document.querySelectorAll(".stop"), pics = document.querySelectorAll("#screen img");
+  var caption = document.getElementById("caption");
+  function show(k){
+    each(stops, function(s, i){ s.setAttribute("aria-selected", i === k ? "true" : "false"); s.tabIndex = i === k ? 0 : -1; });
+    each(pics, function(p, i){ if (i === k) p.loading = "eager"; p.classList.toggle("on", i === k); });
+    caption.textContent = stops[k].querySelector("b").textContent;
+  }
+  each(stops, function(s, i){
+    s.addEventListener("click", function(){ show(i); });
+    if (matchMedia("(hover: hover)").matches) s.addEventListener("mouseenter", function(){ show(i); });
+    s.addEventListener("keydown", function(e){
+      var n = e.key === "ArrowDown" ? i + 1 : e.key === "ArrowUp" ? i - 1 : -1;
+      if (n >= 0 && n < stops.length) { e.preventDefault(); show(n); stops[n].focus(); }
+    });
+  });
+  show(0);
+  if ("requestIdleCallback" in window) requestIdleCallback(function(){ each(pics, function(p){ p.loading = "eager"; }); });
+})();
+</script>
+</body>
+</html>

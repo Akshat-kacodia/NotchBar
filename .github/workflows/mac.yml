@@ -1,4 +1,4 @@
-name: Mac app
+name: Build
 
 on:
   push:
@@ -49,10 +49,33 @@ jobs:
           name: pictures
           path: pictures
 
-  # Only for tags such as v1.0: puts the app on the Releases page.
+  # Windows: builds NotchBar.exe with the compiler inside Windows and zips it.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        shell: cmd
+        run: build.bat
+
+      - name: Pack
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory NotchBar | Out-Null
+          Copy-Item NotchBar.exe, NotchBar.exe.config, NotchBarHook.exe, install.bat NotchBar
+          Compress-Archive NotchBar NotchBar-windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NotchBar-windows
+          path: NotchBar-windows.zip
+
+  # Only for tags such as v1.0: puts both apps on the Releases page.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -60,6 +83,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: NotchBar-mac
-      - run: gh release create "$GITHUB_REF_NAME" NotchBar-mac.zip --repo "$GITHUB_REPOSITORY" --title "NotchBar $GITHUB_REF_NAME" --generate-notes
+      - uses: actions/download-artifact@v4
+        with:
+          name: NotchBar-windows
+      - run: gh release create "$GITHUB_REF_NAME" NotchBar-mac.zip NotchBar-windows.zip --repo "$GITHUB_REPOSITORY" --title "NotchBar $GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

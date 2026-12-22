@@ -12,6 +12,8 @@ https://github.com/user-attachments/assets/2c9a1f47-2c4d-403d-b3a1-7b14b963b294
 
 It is one small app for each system, with no account and no telemetry. The two are written separately, so each feels at home where it runs.
 
+**Download it from [the NotchBar website](https://akshat-kacodia.github.io/NotchBar/)**, or from the [Releases page](https://github.com/Akshat-kacodia/NotchBar/releases).
+
 - [NotchBar for Windows](#windows)
 - [NotchBar for Mac](#mac)
 
@@ -35,9 +37,11 @@ It is one small app for each system, with no account and no telemetry. The two a
 
 You need 64-bit Windows 10 or 11.
 
-1. Download this repository.
-2. Double-click `build.bat` to build `NotchBar.exe`. It uses the C# compiler that is already part of Windows, then starts the app.
+1. Download `NotchBar-windows.zip` from [the website](https://akshat-kacodia.github.io/NotchBar/) or the [Releases page](https://github.com/Akshat-kacodia/NotchBar/releases), and drag the NotchBar folder out of it.
+2. Double-click `install.bat` in that folder. If Windows shows a warning, press **More info**, then **Run anyway**.
 3. Move the mouse to the top centre of the screen.
+
+To build it yourself instead, download this repository and double-click `build.bat`. It uses the C# compiler that is already part of Windows, then starts the app.
 
 To open it like any other app, double-click `install.bat`. It adds NotchBar to the Start menu and the desktop. Keep the folder where it is afterwards, since the shortcuts point to it.
 
@@ -142,7 +146,7 @@ Notes, plans, pins and settings stay on your Mac, unencrypted. Weather, lyrics a
 
 ## Build it yourself
 
-With Xcode 16.3 or newer, run `bash mac/build.sh`. The app appears in `mac/build`. Without a Mac, GitHub builds it on every push: see the Actions tab. Pushing a tag such as `v1.0` also puts it on the Releases page.
+With Xcode 16.3 or newer, run `bash mac/build.sh`. The app appears in `mac/build`. Without a Mac, GitHub builds it on every push: see the Actions tab. Pushing a tag such as `v1.0` puts both the Mac and Windows apps on the Releases page.
 
 | File in `mac/Sources` | What is in it |
 |---|---|
