@@ -54,3 +54,38 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Words.appleScript("a\"b\\c"), "\"a\\\"b\\\\c\"")
     }
 }
+
+final class AgentTests: XCTestCase {
+    func testDescribe() {
+        let bash = AgentRequest.describe(["hook_event_name": "PermissionRequest", "cwd": "/Users/me/topbar", "tool_name": "Bash",
+                                          "tool_input": ["command": "rm -rf node_modules", "description": "Remove deps"]])
+        XCTAssertEqual(bash, AgentSummary(headline: "Run a command", detail: "rm -rf node_modules", extra: "Remove deps", folder: "topbar"))
+        let mcp = AgentRequest.describe(["hook_event_name": "PermissionRequest", "tool_name": "mcp__github__create_issue", "tool_input": ["title": "x"]])
+        XCTAssertEqual(mcp?.headline, "Use create_issue from github")
+        XCTAssertEqual(mcp?.detail, "{\"title\":\"x\"}")
+        XCTAssertNil(AgentRequest.describe(["hook_event_name": "Stop"]))
+    }
+
+    func testDecision() {
+        XCTAssertNil(AgentRequest.decision(nil))
+        XCTAssertTrue(AgentRequest.decision("allow")!.contains("\"behavior\":\"allow\""))
+        XCTAssertTrue(AgentRequest.decision("deny")!.contains("\"message\""))
+    }
+
+    func testSettings() throws {
+        let old = Data("{\"model\":\"opus\",\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"echo ✓\"}]}]}}".utf8)
+        let cmd = "\"/Users/me/Library/Application Support/NotchBar/claude-hook.sh\""
+        let on = try ClaudeHook.update(old, command: cmd, timeout: 210)
+        XCTAssertTrue(ClaudeHook.isConnected(on))
+        let twice = try ClaudeHook.update(on, command: cmd, timeout: 210)
+        XCTAssertEqual(on, twice)
+        let off = try ClaudeHook.update(twice, command: nil, timeout: 210)
+        XCTAssertFalse(ClaudeHook.isConnected(off))
+        let root = try JSONSerialization.jsonObject(with: off) as! [String: Any]
+        XCTAssertEqual(root["model"] as? String, "opus")
+        XCTAssertNotNil((root["hooks"] as? [String: Any])?["Stop"])
+        XCTAssertNil((root["hooks"] as? [String: Any])?["PermissionRequest"])
+        XCTAssertThrowsError(try ClaudeHook.update(Data("{ broken".utf8), command: cmd, timeout: 1))
+        XCTAssertTrue(ClaudeHook.isConnected(try ClaudeHook.update(nil, command: cmd, timeout: 1)))
+    }
+}

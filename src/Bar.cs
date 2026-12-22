@@ -32,7 +32,7 @@ namespace NotchBar
         TextBlock title;
         readonly Dictionary<string, Button> tabs = new Dictionary<string, Button>();
         readonly Dictionary<string, FrameworkElement> pages = new Dictionary<string, FrameworkElement>();
-        Button pinButton;
+        Button pinButton, searchButton;
         Window dropStrip;
 
         bool open, pinned, hold, waitForLeave, dragging;
@@ -77,7 +77,7 @@ namespace NotchBar
 
             pinButton = Ui.IconButton(Ui.Pin, 30, 14, Ui.Clear, "Keep open", TogglePin);
             var right = Ui.Row(
-                Ui.IconButton(Ui.Search, 30, 14, Ui.Clear, "Search apps, files and projects", () => { Show("apps"); FocusBox(searchBox); }),
+                searchButton = Ui.IconButton(Ui.Search, 30, 14, Ui.Clear, "Search apps, files and projects", () => { Show("apps"); FocusBox(searchBox); }),
                 pinButton,
                 Ui.IconButton(Ui.Gear, 30, 14, Ui.Clear, "Settings", () => Show("settings")));
             right.HorizontalAlignment = HorizontalAlignment.Right;
@@ -85,6 +85,7 @@ namespace NotchBar
             builders["apps"] = BuildApps;      // opened by the search button and the shortcut
             builders["record"] = BuildRecord;
             builders["send"] = BuildSend;
+            builders["agent"] = BuildAgent;
 
             var head = Ui.Columns("*", "Auto", "*").Add(title.At(0, 0)).Add(stripBox.At(0, 1)).Add(right.At(0, 2));
             body = new Grid().M(0, 10, 0, 0);
@@ -136,7 +137,7 @@ namespace NotchBar
                 pages[id] = page = id == "settings" ? BuildSettings() : id == "reminder" ? BuildReminder() : builders[id]();
             body.Children.Clear();
             body.Children.Add(page);
-            title.Text = id == "apps" ? "Search" : char.ToUpper(id[0]) + id.Substring(1);
+            title.Text = id == "apps" ? "Search" : id == "agent" ? "Claude Code" : char.ToUpper(id[0]) + id.Substring(1);
             foreach (var t in tabs)
             {
                 t.Value.Background = t.Key == id ? Ui.White : Ui.Clear;
@@ -169,6 +170,7 @@ namespace NotchBar
             MakeDropStrip();
             LoadPins();
             RegisterKeys();
+            StartAgents();
             explorerRestarted = Native.RegisterWindowMessage("TaskbarCreated");
             Show("home");
 
@@ -222,6 +224,7 @@ namespace NotchBar
             for (int i = 0; i < codes.Length && hotkey == null; i++)
                 if (Native.RegisterHotKey(hwnd, 1, 0x4003, codes[i])) hotkey = names[i];
             if (Native.RegisterHotKey(hwnd, 2, 0x4003, 0x52)) recordKey = "Ctrl+Alt+R";
+            if (hotkey != null) searchButton.ToolTip = "Search apps, files and projects (" + hotkey + ")";
             Log.Write("shortcut: " + (hotkey ?? "none free") + ", recording: " + (recordKey ?? "taken"));
         }
 
@@ -276,7 +279,7 @@ namespace NotchBar
             if (inside) keepUntil = DateTime.MinValue;
             // The code must stay on screen while the mouse is left alone and the phone is scanning it.
             bool scanning = tab == "send" && share != null;
-            if (inside || pinned || hold || typing || scanning || DateTime.UtcNow < keepUntil || (Native.MouseDown() && Mouse.Captured != null)) { leaveSince = null; return; }
+            if (inside || pinned || hold || typing || scanning || AgentWaiting || DateTime.UtcNow < keepUntil || (Native.MouseDown() && Mouse.Captured != null)) { leaveSince = null; return; }
             if (leaveSince == null) leaveSince = DateTime.UtcNow;
             if ((DateTime.UtcNow - leaveSince.Value).TotalMilliseconds > 320) CloseBar();
         }
@@ -324,7 +327,7 @@ namespace NotchBar
             SetClickThrough(false);
             if (page == null && RecordBusy) page = "record";
             if (page != null) Show(page);
-            else if (tab == "settings" || tab == "reminder" || tab == "apps" || (tab == "music" && !MusicHere)) Show("home");
+            else if (tab == "settings" || tab == "reminder" || tab == "apps" || (tab == "music" && !MusicHere) || (tab == "agent" && asks.Count == 0)) Show("home");
             island.Height = Math.Max(island.ActualHeight, 0);
             full.IsHitTestVisible = true;
             Ui.Animate(island, WidthProperty, W, 300, 0);
@@ -428,6 +431,7 @@ namespace NotchBar
             EndFocus();
             if (player != null) player.Stop();
             StopSharing();
+            StopAgents();
             Native.UnregisterHotKey(hwnd, 1);
             Native.UnregisterHotKey(hwnd, 2);
             Application.Current.Shutdown();

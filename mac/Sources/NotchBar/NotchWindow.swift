@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum Tab: String, CaseIterable {
-    case home, music, files, clipboard, calendar, controls, focus, settings
+    case home, music, files, clipboard, calendar, controls, focus, settings, agent
 
     var icon: String {
         switch self {
@@ -14,6 +14,7 @@ enum Tab: String, CaseIterable {
         case .controls: return "slider.horizontal.3"
         case .focus: return "timer"
         case .settings: return "gearshape.fill"
+        case .agent: return "checkmark.shield.fill"
         }
     }
 
@@ -142,7 +143,7 @@ final class NotchWindow: NSObject, NSWindowDelegate {
             }
             return
         }
-        if held || pressed || typing || panel.frame.insetBy(dx: -14, dy: -14).contains(mouse) { outside = 0; return }
+        if held || pressed || typing || Agents.shared.waiting || panel.frame.insetBy(dx: -14, dy: -14).contains(mouse) { outside = 0; return }
         outside += 1
         if outside >= 4 { close() }
     }
@@ -157,7 +158,7 @@ final class NotchWindow: NSObject, NSWindowDelegate {
         closing += 1
         self.held = held
         outside = 0
-        if let tab { state.tab = tab } else if state.tab == .settings || (state.tab == .music && Player.shared.song == nil) { state.tab = .home }
+        if let tab { state.tab = tab } else if state.tab == .settings || (state.tab == .music && Player.shared.song == nil) || (state.tab == .agent && Agents.shared.asks.isEmpty) { state.tab = .home }
         Machine.shared.refresh()
         Player.shared.refresh()
         if !state.open {

@@ -530,10 +530,9 @@ namespace NotchBar
 
         FrameworkElement Quit()
         {
-            var b = Ui.TextButton("Quit NotchBar", null, Shutdown);
-            var keys = Ui.Text(hotkey ?? "", 12, Ui.Dim, false);
-            keys.ToolTip = "Opens search from anywhere";
-            return Ui.Columns("*", "Auto").Add(keys).Add(b.At(0, 1)).M(0, 6, 0, 0);
+            var b = Ui.TextButton("Quit", "Quit NotchBar", Shutdown);
+            var agents = Ui.TextButton("Claude Code", "Approve agent requests from the bar", () => Show("agent"));
+            return Ui.Columns("Auto", "*", "Auto").Add(agents).Add(b.At(0, 2)).M(0, 6, 0, 0);
         }
 
         FrameworkElement Choice(string label, string[] names, int[] values, Func<int> get, Action<int> set)

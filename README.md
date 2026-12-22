@@ -22,7 +22,8 @@ It is one small app for each system, with no account and no telemetry. The two a
 - **Controls:** volume, brightness, dark mode, stay awake, and screen recording with sound
 - **Focus:** timed sessions with breaks, background sound, a daily goal, and optional blocking of apps and sites
 - **Copy text from the screen:** drag over a video, image or error message to copy its words
-- **On the desktop:** a movable clock, weather and next plan, plus an optional dock
+- **Claude Code approvals:** when an agent asks for permission, the bar drops down so you can allow or deny it
+- **On the desktop:** a movable clock, weather and next plan, plus an optional dock: drag icons to arrange or remove them, right-click for windows and options, and a red dot when an app wants attention
 
 ## Run it
 
@@ -41,6 +42,12 @@ Windows may warn about an unknown publisher, because the app is not signed. To q
 | Ctrl+Alt+Space | Search (Ctrl+Alt+Home or Ctrl+Alt+B if that is taken) |
 | Ctrl+Alt+R | Start or stop recording |
 
+## Approve Claude Code from the bar
+
+Open Settings, press **Claude Code**, then **Connect Claude Code**. NotchBar adds a hook to your Claude Code settings (`.claude\settings.json` in your user folder) and keeps a copy of the old file next to it. New Claude Code sessions then send their permission requests to the bar.
+
+Each request shows the command, file or page, with **Allow**, **Deny** and **Answer in terminal**. If NotchBar is closed, or nobody answers within 3 minutes, Claude Code asks in the terminal as usual. There is no "always allow" button, on purpose. Press **Disconnect** to remove the hook.
+
 ## Privacy
 
 Everything you save stays in the `data` folder next to the app. Clipboard history is kept in memory only, except items you pin, which are saved unencrypted. Copies that password managers mark as private are skipped.
@@ -50,6 +57,8 @@ The app goes online for these only:
 - **Weather:** Open-Meteo receives the coordinates of the city you choose, and its name when you change it.
 - **Lyrics:** LRCLIB receives a song's title, artist, album and length, only while the Music tab is open. You can turn lyrics off.
 - **Send to phone:** a link on your own network, not encrypted, that works only while you are sharing.
+
+Claude Code requests never leave your computer: they travel over a local connection that needs a secret kept in the `data` folder.
 
 ## Known limits
 
@@ -77,6 +86,7 @@ Plain C# and WPF with no packages. It is written in C# 5 syntax so that the comp
 | `src/Search.cs`, `src/Finder.cs` | Pinned apps and search: apps, projects, files, sums |
 | `src/Clips.cs` | Clipboard history, pins, click to paste |
 | `src/Reminders.cs` | Alerts for plans with a time |
+| `src/Agents.cs`, `src/hook/Hook.cs` | Claude Code approvals, and the helper Claude Code runs |
 | `src/Logic.cs` | Reading times and sums from text |
 | `src/Services.cs` | Media, volume, brightness, weather, installed apps |
 | `src/Ui.cs` | Colours, icons, styles, shared controls |
@@ -94,6 +104,7 @@ Needs macOS 14 (Sonoma) or newer, on Apple silicon or Intel. On a MacBook with a
 - **Files:** park files on the notch, drag them out, AirDrop them, or send one to any phone with a QR code
 - **Copy text:** capture part of the screen and get its words
 - **Show desktop:** hides every window, and brings them back
+- **Claude Code approvals:** permission requests drop down from the notch with Allow and Deny. Turn it on in Settings.
 - **Calendar** with reminders, a **focus timer**, weather, notes, volume and keep awake
 
 There are no desktop widgets, dock or app search, because the Mac has its own.
@@ -135,5 +146,6 @@ With Xcode 16.3 or newer, run `bash mac/build.sh`. The app appears in `mac/build
 | `NotchBar/Shots.swift` | Copying screenshots, and text from the screen |
 | `NotchBar/Clips.swift` | Clipboard history |
 | `NotchBar/Phone.swift` | File shelf and Send to phone |
+| `NotchBar/Agents.swift` | Claude Code approvals, and the script Claude Code runs |
 | `NotchBar/Planner.swift`, `NotchBar/Machine.swift` | Plans, focus, battery, volume, weather |
 | `NotchBarCore` | Lyrics matching and other logic, with tests in `mac/Tests` |

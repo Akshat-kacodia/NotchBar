@@ -215,10 +215,11 @@ namespace NotchBar
 
         class Item
         {
-            public string App, Name; public bool IsPath, Divider;
+            public string App, Name; public bool IsPath, Divider, Pinned;
             public double Left, Width;      // resting place
+            public double Pos;              // slides towards Left while icons make room for a drag
             public double X1, X2;           // where it is right now
-            public Image Icon; public Ellipse Dot; public Rectangle Line;
+            public Image Icon; public Ellipse Dot, Badge; public Rectangle Line;
             public DateTime Bounce = DateTime.MinValue;
         }
 
@@ -245,6 +246,21 @@ namespace NotchBar
         DateTime? edgeSince, awaySince;
         int pressed = -1;
         long lastFrame;
+        double cell = Cell;
+
+        // Dragging an icon
+        Item drag;
+        bool dragToPins, removing;
+        Point press, dragAt;
+
+        // Apps that flashed on the taskbar for attention, and when
+        readonly Dictionary<string, DateTime> attention = new Dictionary<string, DateTime>();
+        uint shellMessage;
+        DockMenu menu;
+
+        [DllImport("user32.dll")] static extern bool RegisterShellHookWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern bool DeregisterShellHookWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
 
         public Dock(Settings s, AppIndex index)
         {
@@ -275,6 +291,10 @@ namespace NotchBar
                 hwnd = new WindowInteropHelper(this).Handle;
                 scale = HwndSource.FromHwnd(hwnd).CompositionTarget.TransformToDevice.M11;
                 Native.SetWindowLong(hwnd, Native.GWL_EXSTYLE, Native.GetWindowLong(hwnd, Native.GWL_EXSTYLE) | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE);
+                // Windows tells this window when an app flashes on the taskbar and when a window comes forward.
+                shellMessage = Native.RegisterWindowMessage("SHELLHOOK");
+                HwndSource.FromHwnd(hwnd).AddHook(ShellHook);
+                RegisterShellHookWindow(hwnd);
                 Rebuild();
                 var t = new Thread(WatchWindows);
                 t.IsBackground = true;
@@ -283,14 +303,39 @@ namespace NotchBar
                 poll.Tick += (a, b) => { try { Poll(); } catch (Exception ex) { poll.Stop(); Log.Error("dock", ex); } };
                 poll.Start();
             };
-            MouseLeftButtonDown += (o, e) => pressed = Under();
+            MouseLeftButtonDown += (o, e) =>
+            {
+                pressed = Under();
+                if (pressed < 0) return;
+                press = e.GetPosition(canvas);
+                CaptureMouse();
+            };
+            MouseMove += (o, e) =>
+            {
+                if (pressed < 0 || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
+                var at = e.GetPosition(canvas);
+                if (drag == null && (Math.Abs(at.X - press.X) > 6 || Math.Abs(at.Y - press.Y) > 6)) StartDrag(items[pressed]);
+                if (drag == null) return;
+                dragAt = at;
+                MoveDrag();
+                StartFrames();
+            };
             MouseLeftButtonUp += (o, e) =>
             {
+                bool dragged = drag != null;
+                if (dragged) EndDrag();
+                ReleaseMouseCapture();
                 int i = Under();
-                if (i >= 0 && i == pressed) try { Click(items[i]); } catch (Exception ex) { Log.Error("dock click", ex); }
+                if (!dragged && i >= 0 && i == pressed) try { Click(items[i]); } catch (Exception ex) { Log.Error("dock click", ex); }
                 pressed = -1;
             };
-            Closed += (o, e) => { stopped = true; poll.Stop(); StopFrames(); };
+            LostMouseCapture += (o, e) => { if (drag != null) EndDrag(); };
+            MouseRightButtonUp += (o, e) =>
+            {
+                int i = Under();
+                if (i >= 0) try { ShowMenu(items[i]); } catch (Exception ex) { Log.Error("dock menu", ex); }
+            };
+            Closed += (o, e) => { stopped = true; poll.Stop(); StopFrames(); if (hwnd != IntPtr.Zero) DeregisterShellHookWindow(hwnd); if (menu != null) menu.Close(); };
         }
 
         // ---------- What is open ----------
@@ -328,7 +373,8 @@ namespace NotchBar
             extraOrder.RemoveAll(x => !extra.Contains(x));
             foreach (var x in extra) if (!extraOrder.Contains(x)) extraOrder.Add(x);
             string sig = string.Join("|", pins) + "||" + string.Join("|", extraOrder) + "||" + apps.All.Count;
-            if (sig != signature) { signature = sig; Rebuild(); }
+            if (sig != signature && drag == null) { signature = sig; Rebuild(); }
+            foreach (var gone in attention.Keys.Where(a => !windows.Any(w => w.App == a)).ToList()) { attention.Remove(gone); ShowBadges(); }
             foreach (var i in items)
                 if (i.Dot != null) i.Dot.Visibility = windows.Any(w => w.App == i.App) ? Visibility.Visible : Visibility.Hidden;
         }
@@ -343,7 +389,7 @@ namespace NotchBar
             foreach (var id in pins)
             {
                 var a = apps.All.FirstOrDefault(x => x.Id == id);
-                if (a != null) items.Add(new Item { App = id, Name = a.Name });
+                if (a != null) items.Add(new Item { App = id, Name = a.Name, Pinned = true });
             }
             if (items.Count > 0 && extraOrder.Count > 0) items.Add(new Item { Divider = true });
             foreach (var x in extraOrder)
@@ -356,7 +402,7 @@ namespace NotchBar
             screen = Native.Monitor(p);
             double sw = (screen.rcMonitor.Right - screen.rcMonitor.Left) / scale, sh = (screen.rcMonitor.Bottom - screen.rcMonitor.Top) / scale;
             int n = items.Count(i => !i.Divider);
-            double cell = Math.Min(Cell, (sw - 2 * Side - 40) / Math.Max(1, n));
+            cell = Math.Min(Cell, (sw - 2 * Side - 40) / Math.Max(1, n));
             double total = items.Sum(i => i.Divider ? DividerCell : cell);
             Width = total + 2 * Side + 16;
             Left = screen.rcMonitor.Left / scale + (sw - Width) / 2;
@@ -368,7 +414,7 @@ namespace NotchBar
             double x0 = baseLeft;
             foreach (var i in items)
             {
-                i.Left = x0; i.Width = i.Divider ? DividerCell : cell; x0 += i.Width;
+                i.Left = i.Pos = x0; i.Width = i.Divider ? DividerCell : cell; x0 += i.Width;
                 if (i.Divider)
                 {
                     i.Line = new Rectangle(); i.Line.Width = 1; i.Line.Height = 36; i.Line.Fill = Ui.CardHi;
@@ -388,7 +434,10 @@ namespace NotchBar
                 }
                 i.Dot = new Ellipse(); i.Dot.Width = i.Dot.Height = 4; i.Dot.Fill = Ui.White; i.Dot.Visibility = Visibility.Hidden;
                 Canvas.SetTop(i.Dot, Tall - Gap - 8);
-                canvas.Children.Add(i.Icon); canvas.Children.Add(i.Dot);
+                i.Badge = new Ellipse(); i.Badge.Width = i.Badge.Height = 13; i.Badge.Fill = Ui.Red;
+                i.Badge.Stroke = Ui.Panel; i.Badge.StrokeThickness = 1.5; i.Badge.IsHitTestVisible = false;
+                i.Badge.Visibility = attention.ContainsKey(i.App) ? Visibility.Visible : Visibility.Hidden;
+                canvas.Children.Add(i.Icon); canvas.Children.Add(i.Dot); canvas.Children.Add(i.Badge);
             }
             canvas.Children.Add(label);
             Arrange();
@@ -423,6 +472,21 @@ namespace NotchBar
             bool column = here && x >= Math.Min(baseLeft, PlateLeft()) - 12 && x <= Math.Max(baseRight, PlateRight()) + 12;
             // The taskbar strip below does not count, so its window previews are not blocked for long.
             bool over = shown && column && y >= top && (y <= Tall - lift + 2 || p.Y >= m.Bottom - 2);
+            // Windows may refuse to give the menu focus, so a click elsewhere closes it here too.
+            if (menu != null && Native.MouseDown() && menu.IsLoaded)
+            {
+                double ml = menu.Left * scale, mt = menu.Top * scale;
+                if (p.X < ml || p.X > ml + menu.ActualWidth * scale || p.Y < mt || p.Y > mt + menu.ActualHeight * scale) menu.Close();
+            }
+            bool busy = drag != null || menu != null;
+            if (busy) { over = true; peek = peek || covered; awaySince = null; }
+            // An app asking for attention bounces a few times, then keeps its badge until you look at it.
+            foreach (var i in items)
+            {
+                DateTime since;
+                if (i.App != null && attention.TryGetValue(i.App, out since) && (DateTime.UtcNow - since).TotalSeconds < 8 && (DateTime.UtcNow - i.Bounce).TotalSeconds > 2.4)
+                { i.Bounce = DateTime.UtcNow; StartFrames(); }
+            }
             bool full = cfg.PauseInFullscreen && Native.FullscreenApp(screen);
 
             if (!shown && column && p.Y >= m.Bottom - 2 && !Native.MouseDown())
@@ -447,14 +511,15 @@ namespace NotchBar
                 if (want) Native.SetWindowPos(hwnd, (IntPtr)(-1), 0, 0, 0, 0, 0x13);
             }
             // Only over the plate itself, not over the taskbar strip below it.
-            hover = over && y <= Tall - lift + 2;
+            hover = busy ? drag != null || hover : over && y <= Tall - lift + 2;
             if (hover) mouse = Math.Max(baseLeft, Math.Min(baseRight, x));
             if (hover || !Settled()) StartFrames();
         }
 
         bool Settled()
         {
-            return Math.Abs(grow - (hover ? 1 : 0)) < 0.004 && Math.Abs(slide - (shown ? 0 : 1)) < 0.004 && Math.Abs(lift - liftTo) < 0.3
+            return drag == null && items.All(i => Math.Abs(i.Pos - i.Left) < 0.3)
+                && Math.Abs(grow - (hover ? 1 : 0)) < 0.004 && Math.Abs(slide - (shown ? 0 : 1)) < 0.004 && Math.Abs(lift - liftTo) < 0.3
                 && !items.Any(i => (DateTime.UtcNow - i.Bounce).TotalSeconds < 1);
         }
 
@@ -500,6 +565,7 @@ namespace NotchBar
             grow += ((hover ? 1 : 0) - grow) * fast;
             slide += ((shown ? 0 : 1) - slide) * slow;
             lift += (liftTo - lift) * slow;
+            foreach (var i in items) i.Pos += (i.Left - i.Pos) * fast;
             if (hover)
             {
                 Native.POINT p;
@@ -507,7 +573,7 @@ namespace NotchBar
                 mouse = Math.Max(baseLeft, Math.Min(baseRight, p.X / scale - Left));
             }
             bool done = Settled();
-            if (done) { grow = hover ? 1 : 0; slide = shown ? 0 : 1; lift = liftTo; }
+            if (done) { grow = hover ? 1 : 0; slide = shown ? 0 : 1; lift = liftTo; foreach (var i in items) i.Pos = i.Left; }
             Arrange();
             if (done && !hover) StopFrames();
         }
@@ -525,22 +591,34 @@ namespace NotchBar
             Item named = null;
             foreach (var i in items)
             {
-                i.X1 = At(i.Left); i.X2 = At(i.Left + i.Width);
+                i.X1 = At(i.Pos); i.X2 = At(i.Pos + i.Width);
                 double c = (i.X1 + i.X2) / 2;
-                if (i.Divider) { Canvas.SetLeft(i.Line, c); continue; }
-                double size = (i.X2 - i.X1) * IconSize / Cell;
+                if (i.Divider) { Canvas.SetLeft(i.Line, c); i.Line.Visibility = i.Width > 1 ? Visibility.Visible : Visibility.Hidden; continue; }
+                double size = Math.Max(1, (i.X2 - i.X1) * IconSize / Cell);
                 double t = (DateTime.UtcNow - i.Bounce).TotalSeconds;
                 double jump = t < 0.9 ? Math.Abs(Math.Sin(t / 0.45 * Math.PI)) * 20 * (1 - t / 1.4) : 0;
+                double left = c - size / 2, top = floor - size - jump;
+                if (i == drag)
+                {
+                    // The icon follows the pointer; its old spot stays open where it will land.
+                    size = IconSize * 1.15;
+                    left = dragAt.X - size / 2; top = dragAt.Y - size / 2;
+                }
                 i.Icon.Width = i.Icon.Height = size;
-                Canvas.SetLeft(i.Icon, c - size / 2); Canvas.SetTop(i.Icon, floor - size - jump);
+                i.Icon.Opacity = i == drag && removing ? 0.4 : 1;
+                Canvas.SetLeft(i.Icon, left); Canvas.SetTop(i.Icon, top);
                 Canvas.SetLeft(i.Dot, c - 2);
-                if (hover && mouse >= i.X1 && mouse < i.X2) named = i;
+                i.Dot.Opacity = i == drag ? 0 : 1;
+                Canvas.SetLeft(i.Badge, left + size - 11); Canvas.SetTop(i.Badge, top - 2);
+                if (hover && drag == null && menu == null && mouse >= i.X1 && mouse < i.X2) named = i;
             }
+            if (drag != null && removing) named = drag;
             if (named == null) { label.Visibility = Visibility.Hidden; return; }
-            labelText.Text = named.Name;
+            labelText.Text = named == drag ? "Remove from Dock" : named.Name;
             label.Measure(new Size(400, 60));
-            Canvas.SetLeft(label, (named.X1 + named.X2) / 2 - label.DesiredSize.Width / 2);
-            Canvas.SetTop(label, floor - named.Icon.Height - label.DesiredSize.Height - 8);
+            double over = named == drag ? Canvas.GetTop(drag.Icon) : floor - named.Icon.Height;
+            Canvas.SetLeft(label, (named == drag ? dragAt.X : (named.X1 + named.X2) / 2) - label.DesiredSize.Width / 2);
+            Canvas.SetTop(label, over - label.DesiredSize.Height - 8);
             label.Visibility = Visibility.Visible;
         }
 
@@ -557,6 +635,7 @@ namespace NotchBar
         // Opens the app, brings it forward, steps through its windows, or minimises its only one.
         void Click(Item i)
         {
+            if (attention.Remove(i.App)) ShowBadges();
             var mine = windows.Where(w => w.App == i.App).Select(w => w.Handle).ToList();
             if (mine.Count == 0)
             {
@@ -575,10 +654,207 @@ namespace NotchBar
             Raise(mine[0]);
         }
 
+        // ---------- Dragging ----------
+
+        void StartDrag(Item i)
+        {
+            if (menu != null) menu.Close();
+            drag = i;
+            dragToPins = i.Pinned;
+            Panel.SetZIndex(i.Icon, 10); Panel.SetZIndex(i.Badge, 11);
+        }
+
+        // Moves the dragged app into the slot under the pointer, on whichever side of the divider it is.
+        void MoveDrag()
+        {
+            var divider = items.FirstOrDefault(i => i.Divider);
+            if (divider != null) dragToPins = dragAt.X < (divider.X1 + divider.X2) / 2;
+            removing = (drag.Pinned || dragToPins) && dragAt.Y < Tall - Gap - Plate - 60;
+            var rest = items.Where(i => !i.Divider && i != drag).ToList();
+            var pins = rest.Where(i => i.Pinned).ToList();
+            var open = rest.Where(i => !i.Pinned).ToList();
+            var side = dragToPins ? pins : open;
+            side.Insert(side.Count(i => (i.X1 + i.X2) / 2 < dragAt.X), drag);
+            items.Clear();
+            items.AddRange(pins);
+            if (divider != null) { divider.Width = pins.Count > 0 && open.Count > 0 ? DividerCell : 0; items.Add(divider); }
+            items.AddRange(open);
+            double x0 = baseLeft;
+            foreach (var i in items) { i.Left = x0; x0 += i.Width; }
+            baseRight = x0;
+        }
+
+        void EndDrag()
+        {
+            var d = drag;
+            drag = null;
+            Panel.SetZIndex(d.Icon, 0); Panel.SetZIndex(d.Badge, 0);
+            bool remove = removing;
+            removing = false;
+            d.Pinned = dragToPins && !remove;
+            var old = cfg.Pinned ?? new List<string>();
+            var pins = items.Where(i => !i.Divider && i.Pinned).Select(i => i.App).ToList();
+            // Pins the dock cannot show right now, such as an app that is being updated, keep their place.
+            pins.AddRange(old.Where(id => !pins.Contains(id) && id != d.App && !items.Any(i => i.App == id)));
+            if (!pins.SequenceEqual(old))
+            {
+                if (d.IsPath && d.Pinned) { d.Pinned = false; pins.Remove(d.App); }      // only Start menu apps can be kept
+                cfg.Pinned = pins;
+                cfg.Save();
+            }
+            extraOrder.Clear();
+            extraOrder.AddRange(items.Where(i => !i.Divider && !pins.Contains(i.App) && windows.Any(w => w.App == i.App)).Select(i => i.App));
+            signature = "";
+            Sync();
+            StartFrames();
+        }
+
+        // ---------- Attention ----------
+
+        IntPtr ShellHook(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
+        {
+            if (shellMessage == 0 || (uint)msg != shellMessage) return IntPtr.Zero;
+            try
+            {
+                int code = w.ToInt32();
+                if (code != 0x8006 && code != 4 && code != 0x8004) return IntPtr.Zero;     // flash, activated, activated full screen
+                if (code != 0x8006 && attention.Count == 0) return IntPtr.Zero;
+                List<string> pins;
+                lock (gate) pins = pinnedCopy;
+                var who = OpenWindows.WhoIs(l, apps.All, pins);
+                if (who == null || who.App == null) return IntPtr.Zero;
+                if (code == 0x8006)
+                {
+                    if (Native.GetForegroundWindow() == l || attention.ContainsKey(who.App)) return IntPtr.Zero;
+                    attention[who.App] = DateTime.UtcNow;
+                }
+                else if (!attention.Remove(who.App)) return IntPtr.Zero;
+                ShowBadges();
+                StartFrames();
+            }
+            catch (Exception ex) { Log.Error("dock attention", ex); }
+            return IntPtr.Zero;
+        }
+
+        void ShowBadges()
+        {
+            foreach (var i in items)
+                if (i.Badge != null) i.Badge.Visibility = attention.ContainsKey(i.App) ? Visibility.Visible : Visibility.Hidden;
+        }
+
+        // ---------- Right-click menu ----------
+
+        void ShowMenu(Item i)
+        {
+            if (menu != null) menu.Close();
+            var mine = windows.Where(w => w.App == i.App).ToList();
+            var entry = i.IsPath ? null : apps.All.FirstOrDefault(a => a.Id == i.App);
+            string exe = i.IsPath ? i.App : mine.Select(w => w.Exe).FirstOrDefault(x => x != null) ?? (entry != null ? entry.Exe : null);
+
+            var m = new DockMenu();
+            m.Head(i.Name);
+            foreach (var w in mine.Take(8))
+            {
+                var h = w.Handle;
+                string title = OpenWindows.TitleOf(h);
+                m.Item(title.Length > 0 ? title : i.Name, () => Raise(h));
+            }
+            if (mine.Count > 0) m.Line();
+            Action launch = () => { if (i.IsPath) Sys.Open(i.App, null); else AppIndex.Launch(i.App); };
+            m.Item(mine.Count > 0 ? "New window" : "Open", () => { i.Bounce = DateTime.UtcNow; StartFrames(); launch(); });
+            if (i.Pinned) m.Item("Remove from Dock", () => SetPinned(i, false));
+            else if (!i.IsPath) m.Item("Keep in Dock", () => SetPinned(i, true));
+            if (exe != null && File.Exists(exe)) m.Item("Show in File Explorer", () => Sys.Open("explorer.exe", "/select,\"" + exe + "\""));
+            if (mine.Count > 0)
+            {
+                m.Line();
+                m.Item(mine.Count == 1 ? "Close window" : "Close " + mine.Count + " windows", () =>
+                {
+                    // The same as pressing the window's X, so apps can still ask to save.
+                    foreach (var w in mine) PostMessage(w.Handle, 0x0010, IntPtr.Zero, IntPtr.Zero);
+                });
+            }
+            menu = m;
+            m.Closed += (o, e) => { if (menu == m) menu = null; };
+            double c = (i.X1 + i.X2) / 2;
+            m.Open(Left + c, Top + shift.Y + Tall - Gap - 12 - i.Icon.Height - 10);
+        }
+
+        void SetPinned(Item i, bool on)
+        {
+            var pins = cfg.Pinned ?? new List<string>();
+            pins.Remove(i.App);
+            if (on)
+            {
+                // At the end of the kept apps, in the order they appear now.
+                pins.Add(i.App);
+            }
+            cfg.Pinned = pins;
+            cfg.Save();
+            if (!on && !extraOrder.Contains(i.App) && windows.Any(w => w.App == i.App)) extraOrder.Insert(0, i.App);
+            signature = "";
+            Sync();
+        }
+
         public static void Raise(IntPtr h)
         {
             if (OpenWindows.IsIconic(h)) OpenWindows.ShowWindowAsync(h, 9);
             Native.SetForegroundWindow(h);
+        }
+    }
+
+    // A small dark menu above a dock icon. Clicking anywhere else closes it.
+    class DockMenu : Window
+    {
+        readonly StackPanel list = new StackPanel();
+
+        public DockMenu()
+        {
+            WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
+            ShowInTaskbar = false; Topmost = true; ResizeMode = ResizeMode.NoResize; FontFamily = Ui.Font;
+            SizeToContent = SizeToContent.WidthAndHeight;
+            var box = new Border();
+            box.Background = Ui.Panel; box.CornerRadius = new CornerRadius(12); box.Padding = new Thickness(5);
+            box.BorderBrush = new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)); box.BorderThickness = new Thickness(1);
+            box.MinWidth = 190; box.MaxWidth = 340; box.Margin = new Thickness(10);
+            box.Child = list;
+            var fx = new System.Windows.Media.Effects.DropShadowEffect(); fx.BlurRadius = 18; fx.ShadowDepth = 3; fx.Direction = 270; fx.Opacity = 0.5;
+            box.Effect = fx;
+            Content = box;
+            Deactivated += (o, e) => Close();
+            KeyDown += (o, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); };
+        }
+
+        public void Head(string text)
+        {
+            list.Children.Add(Ui.Text(text, 11, Ui.Dim, true).M(10, 4, 10, 4));
+        }
+
+        public void Item(string text, Action act)
+        {
+            var b = Ui.Button(Ui.Text(text, 13, Ui.White, false), 7, Ui.Clear, null, () => { Close(); act(); });
+            b.HorizontalContentAlignment = HorizontalAlignment.Left;
+            b.Padding = new Thickness(10, 5, 10, 6);
+            b.MouseEnter += (o, e) => b.Background = Ui.CardHi;
+            b.MouseLeave += (o, e) => b.Background = Ui.Clear;
+            list.Children.Add(b);
+        }
+
+        public void Line()
+        {
+            var r = new Rectangle(); r.Height = 1; r.Fill = Ui.Line; r.Margin = new Thickness(8, 4, 8, 4);
+            list.Children.Add(r);
+        }
+
+        // Centred above the given point, kept on screen.
+        public void Open(double x, double bottom)
+        {
+            Left = -10000; Top = -10000;
+            Show();
+            UpdateLayout();
+            Left = Math.Max(SystemParameters.VirtualScreenLeft, x - ActualWidth / 2);
+            Top = bottom - ActualHeight + 10;
+            Activate();
         }
     }
 

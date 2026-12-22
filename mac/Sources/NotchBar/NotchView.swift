@@ -53,6 +53,7 @@ struct NotchView: View {
         case .controls: ControlsPage()
         case .focus: FocusPage()
         case .settings: SettingsPage()
+        case .agent: AgentPage()
         }
     }
 

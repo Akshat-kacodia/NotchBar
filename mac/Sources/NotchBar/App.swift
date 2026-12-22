@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Planner.shared.start()
         Machine.shared.start()
         Weather.shared.start()
+        Agents.shared.start()
         keys = HotKeys { id in NotchWindow.shared.toggle(id == 1 ? .home : .clipboard) }
     }
 

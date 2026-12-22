@@ -13,6 +13,7 @@ enum Pictures {
         Clips.shared.items = [Clip(text: "A pinned address", pinned: true), Clip(text: "https://example.com/some/page", app: "Safari"), Clip(text: "Copied text that runs over a few lines to see how it wraps", app: "Notes")]
         Shelf.shared.files = [URL(fileURLWithPath: "/System/Applications/Calculator.app"), URL(fileURLWithPath: "/etc/hosts")]
         Machine.shared.battery = 76
+        Agents.shared.sample()
 
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 280), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

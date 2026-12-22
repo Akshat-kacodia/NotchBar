@@ -3,6 +3,7 @@ data/
 
 
 NotchBar.exe
+NotchBarHook.exe
 TopBar.exe*
 old/
 *.pdb

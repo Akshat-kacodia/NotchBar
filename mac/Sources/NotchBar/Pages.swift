@@ -536,11 +536,50 @@ struct FocusPage: View {
     }
 }
 
+struct AgentPage: View {
+    @ObservedObject var agents = Agents.shared
+
+    var body: some View {
+        if let ask = agents.asks.first {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(ask.summary.headline).font(.system(size: 16, weight: .semibold))
+                    Text("Claude Code" + (ask.summary.folder.isEmpty ? "" : " · " + ask.summary.folder)).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Spacer()
+                    if agents.asks.count > 1 { Text("\(agents.asks.count - 1) more waiting").font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange) }
+                }
+                ScrollView {
+                    Text(ask.summary.detail).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 7)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.1)))
+                if !ask.summary.extra.isEmpty { Text(ask.summary.extra).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2) }
+                HStack(spacing: 8) {
+                    Spacer()
+                    PillButton(title: "Answer in terminal") { agents.answer(ask, nil) }
+                    Button { agents.answer(ask, "deny") } label: {
+                        Text("Deny").font(.system(size: 12, weight: .semibold)).foregroundStyle(.red)
+                            .padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(.white.opacity(0.14)))
+                    }
+                    .buttonStyle(.plain)
+                    PillButton(title: "Allow", strong: true) { agents.answer(ask, "allow") }
+                }
+            }
+        } else {
+            VStack(spacing: 10) {
+                Empty(icon: "checkmark.shield", text: agents.connected ? "No requests waiting" : "Turn on \"Approve Claude Code here\" in Settings")
+            }
+        }
+    }
+}
+
 struct SettingsPage: View {
     @ObservedObject var machine = Machine.shared
     @ObservedObject var shots = Shots.shared
     @ObservedObject var clips = Clips.shared
     @ObservedObject var weather = Weather.shared
+    @ObservedObject var agents = Agents.shared
     @State private var city = ""
 
     var body: some View {
@@ -552,6 +591,8 @@ struct SettingsPage: View {
                 line("Copy them at once", "Skips the picture that floats in the corner first. This changes a Mac setting.",
                      Binding(get: { !shots.preview }, set: { shots.setPreview(!$0) }))
                 line("Clipboard history", "Kept in memory only. Passwords from password managers are skipped.", $clips.on)
+                line("Approve Claude Code here", agents.note.isEmpty ? "Permission requests drop down from the notch. The terminal asks if you don't answer in 3 minutes." : agents.note,
+                     Binding(get: { agents.connected }, set: { agents.connect($0) }))
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Weather city").font(.system(size: 13))
