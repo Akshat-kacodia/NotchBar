@@ -45,7 +45,7 @@ namespace NotchBar
                 // Only this computer can connect, and only with the secret in the data folder.
                 agentListener = new TcpListener(IPAddress.Loopback, 0);
                 agentListener.Start();
-                File.WriteAllText(AgentFile, ((IPEndPoint)agentListener.LocalEndpoint).Port + " " + agentToken);
+                File.WriteAllBytes(AgentFile, Vault.Lock(Encoding.ASCII.GetBytes(((IPEndPoint)agentListener.LocalEndpoint).Port + " " + agentToken)));
                 var t = new Thread(AcceptAgents);
                 t.IsBackground = true;
                 t.Start();
@@ -102,7 +102,8 @@ namespace NotchBar
                     Dispatcher.BeginInvoke(new Action(() => DropAsk(ask)));
                     string answer = ask.Done.Task.Result;
                     if (answer == null) return;
-                    var reply = Encoding.UTF8.GetBytes(answer);
+                    // The first line repeats the secret, so the helper knows the answer really comes from NotchBar.
+                    var reply = Encoding.UTF8.GetBytes("NOTCHBAR1 " + agentToken + "\n" + answer);
                     net.Write(reply, 0, reply.Length);
                 }
                 catch (Exception ex) { Log.Error("agent", ex); }

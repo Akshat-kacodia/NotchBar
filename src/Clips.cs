@@ -32,8 +32,11 @@ namespace NotchBar
                 {
                     try
                     {
+                        string path = Path.Combine(PinDir, p.File);
+                        byte[] raw = File.ReadAllBytes(path), png = Vault.Open(raw);
+                        if (!Vault.IsLocked(raw)) Vault.Save(path, png);     // pinned by an older version: lock it now
                         var b = new BitmapImage();
-                        b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.UriSource = new Uri(Path.Combine(PinDir, p.File)); b.EndInit();
+                        b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.StreamSource = new MemoryStream(png); b.EndInit();
                         b.Freeze();
                         c.Image = b;
                     }
@@ -55,11 +58,12 @@ namespace NotchBar
             {
                 Directory.CreateDirectory(PinDir);
                 string name = Guid.NewGuid().ToString("N") + ".png";
-                using (var f = File.Create(Path.Combine(PinDir, name)))
+                using (var f = new MemoryStream())
                 {
                     var enc = new PngBitmapEncoder();
                     enc.Frames.Add(BitmapFrame.Create(c.Image));
                     enc.Save(f);
+                    Vault.Save(Path.Combine(PinDir, name), f.ToArray());
                 }
                 c.File = name;
             }

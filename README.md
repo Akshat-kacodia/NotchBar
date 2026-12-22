@@ -62,13 +62,13 @@ Each request shows the command, file or page, with **Allow**, **Deny** and **Ans
 
 ## Privacy
 
-Everything you save stays in the `data` folder next to the app. Clipboard history is kept in memory only, except items you pin, which are saved unencrypted. Copies that password managers mark as private are skipped.
+Everything you save stays in the `data` folder next to the app, locked to your Windows account with Windows' own encryption, so other accounts on the PC cannot read it. Clipboard history is kept in memory only, except items you pin. Copies that password managers mark as private are skipped.
 
 The app goes online for these only:
 
 - **Weather:** Open-Meteo receives the coordinates of the city you choose, and its name when you change it.
 - **Lyrics:** LRCLIB receives a song's title, artist, album and length, only while the Music tab is open. You can turn lyrics off.
-- **Send to phone:** a link on your own network, not encrypted, that works only while you are sharing.
+- **Send to phone:** a link on your own network that works only while you are sharing. Files are encrypted from the laptop to the phone. The key is inside the QR code and never travels over the network, so others on the same Wi-Fi see only scrambled data.
 
 Claude Code requests never leave your computer: they travel over a local connection that needs a secret kept in the `data` folder.
 
@@ -146,7 +146,7 @@ Step 4 is needed once for each version, because the app is not notarized. That t
 
 It never asks for Accessibility, Screen Recording or Full Disk Access. After an update the Mac may ask again, because the app is not signed with an Apple account.
 
-Notes, plans, pins and settings stay on your Mac, unencrypted. Weather, lyrics and Send to phone go online as described for Windows, except that lyrics are looked up for every song that starts.
+Notes, plans, pins and settings stay in your Mac account's private Library folder, which other accounts cannot open. Weather, lyrics and Send to phone go online as described for Windows, except that lyrics are looked up for every song that starts.
 
 ## Build it yourself
 

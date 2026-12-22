@@ -3,18 +3,21 @@ import CoreImage.CIFilterBuiltins
 import Network
 import NotchBarCore
 
-/// A tiny web server that hands one file to a phone on the same Wi-Fi.
+/// A tiny web server that hands one file to a phone on the same Wi-Fi, encrypted (see PhoneSeal).
 final class PhoneServer: @unchecked Sendable {
     private let file: URL
     private let size: UInt64
-    private let token = UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
+    private let token = UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(24).lowercased()
     private let queue = DispatchQueue(label: "notchbar.phone")
     private let listener: NWListener
+    private let key = PhoneSeal.newKey()
+    private let seal: PhoneSeal
 
     init(file: URL) throws {
         self.file = file
         size = UInt64((try file.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0)
         listener = try NWListener(using: .tcp)
+        seal = PhoneSeal(key: key)
     }
 
     func start(_ ready: @escaping @Sendable (String?) -> Void) {
@@ -23,7 +26,7 @@ final class PhoneServer: @unchecked Sendable {
             switch state {
             case .ready:
                 guard let port = self.listener.port, let address = PhoneServer.address() else { ready(nil); return }
-                ready("http://\(address):\(port.rawValue)/\(self.token)")
+                ready("http://\(address):\(port.rawValue)/\(self.token)#\(PhoneSeal.linkKey(self.key))")
             case .failed: ready(nil)
             default: break
             }
@@ -53,53 +56,44 @@ final class PhoneServer: @unchecked Sendable {
     }
 
     private func answer(_ c: NWConnection, _ head: String) {
-        guard let request = HTTP.parse(head), ["GET", "HEAD"].contains(request.method) else { return say(c, "405 Method Not Allowed", "Not allowed") }
-        let name = file.lastPathComponent
-        if request.path == "/\(token)" {
-            let title = HTTP.escape(name)
-            let amount = ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
-            say(c, "200 OK", """
-            <!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>\(title)</title>
-            <body style="margin:0;background:#111;color:#fff;font:17px system-ui;display:grid;place-items:center;height:100vh;text-align:center">
-            <div style="padding:24px;overflow-wrap:anywhere"><h2>\(title)</h2><p style="color:#aaa">\(amount)</p>
-            <a href="/\(token)/file" style="display:inline-block;padding:16px 36px;border-radius:99px;background:#fff;color:#111;text-decoration:none;font-weight:600">Download</a></div>
-            """)
-            return
+        guard let request = HTTP.parse(head), request.method == "GET" else { return say(c, "405 Method Not Allowed", "Not allowed") }
+        let root = "/\(token)"
+        switch request.path {
+        case root, root + "/":
+            reply(c, Data(PhoneSeal.page.utf8), "text/html; charset=utf-8")
+        case root + "/list":
+            // The name and size, sealed like the file, so the Wi-Fi does not even see what is shared.
+            let list: [[String: Any]] = [["n": file.lastPathComponent, "s": Int64(size)]]
+            let json = (try? JSONSerialization.data(withJSONObject: list)) ?? Data("[]".utf8)
+            reply(c, seal.seal(item: PhoneSeal.listItem, piece: 0, last: true, json), "application/octet-stream")
+        case root + "/0":
+            guard let handle = try? FileHandle(forReadingFrom: file) else { return say(c, "404 Not Found", "Not found") }
+            let count = PhoneSeal.pieces(size)
+            let head = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: \(size + 32 * count)\r\n"
+                + "Cache-Control: no-store\r\nConnection: close\r\n\r\n"
+            c.send(content: Data(head.utf8), completion: .contentProcessed { [weak self] error in
+                if error == nil { self?.pump(c, handle, 0, count) } else { try? handle.close(); c.cancel() }
+            })
+        default:
+            say(c, "404 Not Found", "Not found")
         }
-        guard request.path == "/\(token)/file", let handle = try? FileHandle(forReadingFrom: file) else { return say(c, "404 Not Found", "Not found") }
-        var from: UInt64 = 0, count = size, status = "200 OK", extra = ""
-        switch HTTP.slice(request.range, size: size) {
-        case .whole: break
-        case .impossible:
-            try? handle.close()
-            return say(c, "416 Range Not Satisfiable", "", "Content-Range: bytes */\(size)\r\n")
-        case .part(let a, let b):
-            from = a
-            count = b - a + 1
-            status = "206 Partial Content"
-            extra = "Content-Range: bytes \(a)-\(b)/\(size)\r\n"
-        }
-        let head = "HTTP/1.1 \(status)\r\nContent-Type: \(HTTP.mime(name))\r\nContent-Length: \(count)\r\nAccept-Ranges: bytes\r\n\(extra)"
-            + "Content-Disposition: attachment; filename*=UTF-8''\(HTTP.headerName(name))\r\nConnection: close\r\n\r\n"
-        if request.method == "HEAD" {
-            try? handle.close()
-            return finish(c, Data(head.utf8))
-        }
-        try? handle.seek(toOffset: from)
-        let left = count
-        c.send(content: Data(head.utf8), completion: .contentProcessed { [weak self] error in
-            if error == nil { self?.pump(c, handle, left) } else { try? handle.close(); c.cancel() }
+    }
+
+    private func pump(_ c: NWConnection, _ handle: FileHandle, _ piece: UInt64, _ count: UInt64) {
+        guard piece < count else { try? handle.close(); return finish(c, nil) }
+        let want = Int(min(UInt64(PhoneSeal.chunk), size - piece * UInt64(PhoneSeal.chunk)))
+        var data = Data()
+        while data.count < want, let more = try? handle.read(upToCount: want - data.count), !more.isEmpty { data.append(more) }
+        // The file got shorter while sending: stop, and the phone says the download stopped.
+        guard data.count == want else { try? handle.close(); return c.cancel() }
+        let sealed = seal.seal(item: 0, piece: piece, last: piece == count - 1, data)
+        c.send(content: sealed, completion: .contentProcessed { [weak self] error in
+            if error == nil { self?.pump(c, handle, piece + 1, count) } else { try? handle.close(); c.cancel() }
         })
     }
 
-    private func pump(_ c: NWConnection, _ handle: FileHandle, _ left: UInt64) {
-        guard left > 0, let data = try? handle.read(upToCount: Int(min(left, 524_288))), !data.isEmpty else {
-            try? handle.close()
-            return finish(c, nil)
-        }
-        c.send(content: data, completion: .contentProcessed { [weak self] error in
-            if error == nil { self?.pump(c, handle, left - UInt64(data.count)) } else { try? handle.close(); c.cancel() }
-        })
+    private func reply(_ c: NWConnection, _ body: Data, _ type: String) {
+        finish(c, Data("HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".utf8) + body)
     }
 
     private func say(_ c: NWConnection, _ status: String, _ body: String, _ extra: String = "") {

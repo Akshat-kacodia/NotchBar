@@ -6,10 +6,12 @@ import NotchBarCore
 final class AgentReply: @unchecked Sendable {
     private let lock = NSLock()
     private let connection: NWConnection
+    private let proof: String
     private var done = false
     private var ended: (@Sendable () -> Void)?
 
-    init(_ connection: NWConnection) { self.connection = connection }
+    /// proof is the first line of every answer, so the helper knows the answer comes from NotchBar.
+    init(_ connection: NWConnection, proof: String) { self.connection = connection; self.proof = proof }
 
     /// Runs once the request is over. Runs at once if it already is.
     func onEnd(_ body: @escaping @Sendable () -> Void) {
@@ -28,7 +30,7 @@ final class AgentReply: @unchecked Sendable {
         lock.unlock()
         let c = connection
         if let text {
-            c.send(content: Data(text.utf8), contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in c.cancel() })
+            c.send(content: Data((proof + text).utf8), contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in c.cancel() })
         } else {
             c.cancel()     // nothing printed: the terminal asks as usual
         }
@@ -86,7 +88,7 @@ final class AgentServer: @unchecked Sendable {
 
     private func readBody(_ c: NWConnection, _ have: Data, _ length: Int) {
         if have.count >= length {
-            let reply = AgentReply(c)
+            let reply = AgentReply(c, proof: "NOTCHBAR1 \(token)\n")
             // The helper keeps the connection open while it waits, so a close means Claude Code gave up.
             c.receive(minimumIncompleteLength: 1, maximumLength: 1) { _, _, complete, error in
                 if complete || error != nil { reply.send(nil) }
@@ -129,6 +131,8 @@ final class Agents: ObservableObject {
 
     func start() {
         connected = ClaudeHook.isConnected(try? Data(contentsOf: Agents.settings))
+        // Keeps the helper script up to date after an update.
+        if connected { Agents.writePrivate(Data(Agents.hook.utf8), to: Agents.script, mode: 0o755) }
         do {
             let s = try AgentServer()
             s.onAsk = { body, reply in Task { @MainActor in Agents.shared.add(body, reply) } }
@@ -185,6 +189,10 @@ final class Agents: ObservableObject {
     len=$(printf '%s' "$body" | LC_ALL=C wc -c | tr -d ' ')
     { exec 3<>"/dev/tcp/127.0.0.1/$port"; } 2>/dev/null || exit 0
     printf 'NOTCHBAR1 %s %s\\n%s' "$token" "$len" "$body" >&3 2>/dev/null || exit 0
+    # Something else could be listening on that port if NotchBar stopped, so pass on only
+    # an answer whose first line is the secret, which only NotchBar knows.
+    { IFS= read -r first <&3; } 2>/dev/null || exit 0
+    [ "$first" = "NOTCHBAR1 $token" ] || exit 0
     # exec, so stopping this script closes the connection and NotchBar removes the card.
     exec cat <&3 2>/dev/null
 

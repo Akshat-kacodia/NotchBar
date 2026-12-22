@@ -88,4 +88,20 @@ final class AgentTests: XCTestCase {
         XCTAssertThrowsError(try ClaudeHook.update(Data("{ broken".utf8), command: cmd, timeout: 1))
         XCTAssertTrue(ClaudeHook.isConnected(try ClaudeHook.update(nil, command: cmd, timeout: 1)))
     }
+
+    func testPhoneSeal() {
+        // The same values come from the Windows code and a reference written in Python.
+        let seal = PhoneSeal(key: Data((0..<32).map { UInt8($0) }))
+        let hex = { (d: Data) in d.map { String(format: "%02x", $0) }.joined() }
+        XCTAssertEqual(hex(seal.seal(item: 0, piece: 0, last: true, Data("hello NotchBar".utf8))),
+                       "c0e17dbda12b3c9fe1acd007aee4278e01a9fd90affb820639b7e25f4777914e7a0b0cddf5895e3bc0c1447ba0e1")
+        XCTAssertEqual(hex(seal.seal(item: PhoneSeal.listItem, piece: 3, last: false, Data(repeating: 120, count: 20))),
+                       "c5f319c19a7f5e23dda6ea55061f678017fdab8d8c6fc2019f3a9295ca802a916843174fdc85cec45948c8f96df46356639ae94a")
+        XCTAssertEqual(seal.seal(item: 1, piece: 0, last: true, Data()).count, 32)
+        XCTAssertEqual(PhoneSeal.pieces(0), 1)
+        XCTAssertEqual(PhoneSeal.pieces(1_048_576), 1)
+        XCTAssertEqual(PhoneSeal.pieces(1_048_577), 2)
+        XCTAssertEqual(PhoneSeal.linkKey(Data(repeating: 255, count: 32)).count, 43)
+        XCTAssertFalse(PhoneSeal.page.contains("\""))
+    }
 }

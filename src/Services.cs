@@ -87,7 +87,8 @@ namespace NotchBar
             {
                 if (File.Exists(FilePath))
                 {
-                    var s = new JavaScriptSerializer().Deserialize<Settings>(File.ReadAllText(FilePath));
+                    byte[] raw = File.ReadAllBytes(FilePath);
+                    var s = new JavaScriptSerializer().Deserialize<Settings>(Vault.OpenText(raw));
                     if (s != null)
                     {
                         if (s.Files == null) s.Files = new List<string>();
@@ -98,6 +99,7 @@ namespace NotchBar
                         if (s.FocusLog == null) s.FocusLog = new Dictionary<string, FocusDay>();
                         if (s.Spots == null) s.Spots = new Dictionary<string, Spot>();
                         if (s.Clips == null) s.Clips = new List<PinnedClip>();
+                        if (!Vault.IsLocked(raw)) s.Save();      // saved by an older version: lock it now
                         return s;
                     }
                 }
@@ -114,10 +116,7 @@ namespace NotchBar
         {
             try
             {
-                string tmp = FilePath + ".tmp";
-                File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(this));
-                File.Copy(tmp, FilePath, true);
-                File.Delete(tmp);
+                Vault.Save(FilePath, Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(this)));
             }
             catch (Exception ex) { Log.Error("settings save", ex); }
         }
