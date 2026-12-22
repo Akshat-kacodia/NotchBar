@@ -124,11 +124,12 @@ There are no desktop widgets, dock or app search, because the Mac has its own.
 
 ## Install it on a Mac
 
-1. Download `NotchBar-mac.zip` from the [Releases page](https://github.com/Akshat-kacodia/NotchBar/releases) and open it.
-2. Drag NotchBar into Applications and open it. The Mac says it could not check the app. Press Done.
-3. Open **System Settings > Privacy & Security**, scroll down, and press **Open Anyway** next to NotchBar.
+1. Download `NotchBar-mac.dmg` from [the website](https://akshat-kacodia.github.io/NotchBar/) or the [Releases page](https://github.com/Akshat-kacodia/NotchBar/releases) and open it.
+2. In the window that opens, drag NotchBar onto the Applications folder.
+3. Open NotchBar from Applications. The Mac says it could not check the app. Press Done.
+4. Open **System Settings > Privacy & Security**, scroll down, and press **Open Anyway** next to NotchBar.
 
-Step 3 is needed once for each version, because the app is not notarized. That takes a paid Apple developer account.
+Step 4 is needed once for each version, because the app is not notarized. That takes a paid Apple developer account.
 
 | Shortcut | What it does |
 |---|---|
@@ -149,7 +150,7 @@ Notes, plans, pins and settings stay on your Mac, unencrypted. Weather, lyrics a
 
 ## Build it yourself
 
-With Xcode 16.3 or newer, run `bash mac/build.sh`. The app appears in `mac/build`. Without a Mac, GitHub builds it on every push: see the Actions tab. Pushing a tag such as `v1.0` puts both the Mac and Windows apps on the Releases page.
+With Xcode 16.3 or newer, run `bash mac/build.sh`. The app appears in `mac/build`. Then `bash mac/dmg.sh` makes the disk image (install `create-dmg` with Homebrew for the drag-to-Applications window). Without a Mac, GitHub builds it on every push: see the Actions tab. Pushing a tag such as `v1.0` puts both the Mac and Windows apps on the Releases page.
 
 | File in `mac/Sources` | What is in it |
 |---|---|

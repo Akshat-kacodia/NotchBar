@@ -38,10 +38,24 @@ jobs:
           pgrep -x NotchBar || { echo "::error::NotchBar closed by itself"; exit 1; }
           screencapture -x pictures/screen.png || true
 
+      - name: Disk image
+        run: |
+          pkill -x NotchBar || true
+          brew install create-dmg >/dev/null || true
+          bash mac/dmg.sh
+          # Open it the way a person would, check the app is inside, and keep a picture of the window.
+          hdiutil attach mac/build/NotchBar-mac.dmg -nobrowse -mountpoint /tmp/notchbar-dmg
+          test -d /tmp/notchbar-dmg/NotchBar.app || { echo "::error::NotchBar.app is not in the disk image"; exit 1; }
+          hdiutil detach /tmp/notchbar-dmg
+          open mac/build/NotchBar-mac.dmg && sleep 6 && screencapture -x pictures/dmg.png || true
+          hdiutil detach /Volumes/NotchBar -force || true
+
       - uses: actions/upload-artifact@v4
         with:
           name: NotchBar-mac
-          path: mac/build/NotchBar-mac.zip
+          path: |
+            mac/build/NotchBar-mac.dmg
+            mac/build/NotchBar-mac.zip
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -108,6 +122,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: NotchBar-windows
-      - run: gh release create "$GITHUB_REF_NAME" dist/NotchBar-Setup.exe NotchBar-windows.zip NotchBar-mac.zip --repo "$GITHUB_REPOSITORY" --title "NotchBar $GITHUB_REF_NAME" --generate-notes
+      - run: gh release create "$GITHUB_REF_NAME" dist/NotchBar-Setup.exe NotchBar-windows.zip NotchBar-mac.dmg NotchBar-mac.zip --repo "$GITHUB_REPOSITORY" --title "NotchBar $GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
