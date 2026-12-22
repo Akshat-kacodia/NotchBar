@@ -6,6 +6,13 @@ public struct AgentSummary: Equatable, Sendable {
     public var detail: String
     public var extra: String
     public var folder: String
+
+    public init(headline: String, detail: String, extra: String, folder: String) {
+        self.headline = headline
+        self.detail = detail
+        self.extra = extra
+        self.folder = folder
+    }
 }
 
 public enum AgentRequest {
