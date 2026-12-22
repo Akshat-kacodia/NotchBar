@@ -4,6 +4,10 @@
 
 A notch for Windows and Mac: music, lyrics, files and clipboard, one hover away. It stays out of the way until your mouse touches the top edge of the screen.
 
+[![Watch NotchBar in 60 seconds](assets/demo-poster.jpg)](assets/demo.mp4)
+
+<sub>Click the image to watch the 60-second demo.</sub>
+
 It is one small app for each system, with no account and no telemetry. The two are written separately, so each feels at home where it runs.
 
 - [NotchBar for Windows](#windows)

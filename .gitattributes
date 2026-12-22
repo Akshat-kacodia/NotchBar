@@ -7,3 +7,5 @@
 *.sh text eol=lf
 *.swift text
 *.icns binary
+*.mp4 binary
+*.jpg binary
