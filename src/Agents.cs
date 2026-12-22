@@ -232,6 +232,13 @@ namespace NotchBar
             return Ui.MakeCard(col, 14);
         }
 
+        // Run by the uninstaller: takes NotchBar out of Claude Code and out of Windows startup.
+        internal static void CleanUp()
+        {
+            try { if (ClaudeConnected()) SetClaudeHook(false); } catch { }
+            try { Settings.RunAtStartup = false; } catch { }
+        }
+
         static bool ClaudeConnected()
         {
             try { return File.Exists(ClaudeSettings) && File.ReadAllText(ClaudeSettings).Contains("NotchBarHook"); } catch { return false; }

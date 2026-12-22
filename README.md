@@ -37,13 +37,15 @@ It is one small app for each system, with no account and no telemetry. The two a
 
 You need 64-bit Windows 10 or 11.
 
-1. Download `NotchBar-windows.zip` from [the website](https://akshat-kacodia.github.io/NotchBar/) or the [Releases page](https://github.com/Akshat-kacodia/NotchBar/releases), and drag the NotchBar folder out of it.
-2. Double-click `install.bat` in that folder. If Windows shows a warning, press **More info**, then **Run anyway**.
-3. Move the mouse to the top centre of the screen.
+1. Download `NotchBar-Setup.exe` from [the website](https://akshat-kacodia.github.io/NotchBar/) or the [Releases page](https://github.com/Akshat-kacodia/NotchBar/releases) and open it.
+2. If Windows says it protected your PC, press **More info**, then **Run anyway**. It asks because the app is not signed.
+3. Press **Install**. NotchBar starts, and it is in the Start menu from then on. Move the mouse to the top centre of the screen.
+
+The setup needs no administrator rights: it installs into your own user folder. To update, run a newer setup; your notes and settings stay. To remove it, use Settings > Apps. The Releases page also has `NotchBar-windows.zip` if you'd rather not install anything.
 
 To build it yourself instead, download this repository and double-click `build.bat`. It uses the C# compiler that is already part of Windows, then starts the app.
 
-To open it like any other app, double-click `install.bat`. It adds NotchBar to the Start menu and the desktop. Keep the folder where it is afterwards, since the shortcuts point to it.
+If you built it yourself, double-click `install.bat` to add it to the Start menu and the desktop. Keep the folder where it is afterwards, since the shortcuts point to it.
 
 Windows may warn about an unknown publisher, because the app is not signed. To quit, use the tray icon or Settings (the gear in the bar).
 
@@ -101,6 +103,7 @@ Plain C# and WPF with no packages. It is written in C# 5 syntax so that the comp
 | `src/Services.cs` | Media, volume, brightness, weather, installed apps |
 | `src/Ui.cs` | Colours, icons, styles, shared controls |
 | `src/Native.cs` | Windows API calls and the log |
+| `installer/NotchBar.iss` | The setup file, built with Inno Setup |
 
 # Mac
 

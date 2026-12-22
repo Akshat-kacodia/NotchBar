@@ -20,6 +20,7 @@ namespace NotchBar
         [STAThread]
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "--uninstall") { Bar.CleanUp(); return; }
             bool first;
             using (var mutex = new Mutex(true, "NotchBar.Instance", out first))
             using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "NotchBar.Show"))
